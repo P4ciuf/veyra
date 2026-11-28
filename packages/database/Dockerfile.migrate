@@ -1,0 +1,7 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/database/ ./database/
+RUN corepack enable && pnpm install
+WORKDIR /app/database
+CMD ["sh", "-c", "pnpm prisma migrate deploy"]

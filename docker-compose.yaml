@@ -22,6 +22,51 @@ services:
       retries: 5
       start_period: 10s
 
+  migrate:
+    image: node:24-alpine
+    build:
+      context: .
+      dockerfile: packages/database/Dockerfile.migrate
+    environment:
+      DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is not defined in the .env file}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - veyra-net
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    container_name: veyra-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      HOST: 0.0.0.0
+      # The container port is fixed so the nginx upstream always resolves to
+      # the same address; nginx is the only public entry point to the API.
+      PORT: 3001
+      DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is not defined in the .env file}
+      OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
+      OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
+      OBSERVE_SERVICE_ID: ${OBSERVE_SERVICE_ID:-api}
+    networks:
+      - veyra-net
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
   site:
     build:
       context: .
@@ -29,16 +74,6 @@ services:
     container_name: veyra-site
     restart: unless-stopped
     environment:
-      DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is not defined in the .env file}
-      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID is not defined in the .env file}
-      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET is not defined in the .env file}
-      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?GITHUB_CLIENT_ID is not defined in the .env file}
-      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?GITHUB_CLIENT_SECRET is not defined in the .env file}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is not defined in the .env file}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is not defined in the .env file}
-      # Optional: without NEXTAUTH_SECRET, NextAuth only fails on auth routes.
-      NEXTAUTH_URL: ${NEXTAUTH_URL:-}
-      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-}
       NODE_ENV: ${NODE_ENV:-production}
       HOSTNAME: 0.0.0.0
     networks:
@@ -69,6 +104,8 @@ services:
     depends_on:
       site:
         condition: service_healthy
+      api:
+        condition: service_healthy
 
   discord-bot:
     build:
@@ -80,7 +117,6 @@ services:
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN:?DISCORD_TOKEN is not defined in the .env file}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID is not defined in the .env file}
-      SITE_API_URL: http://site:3000
       NODE_ENV: ${NODE_ENV:-production}
     networks:
       - veyra-net
