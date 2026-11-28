@@ -2,25 +2,26 @@
 
 This document explains how to report security vulnerabilities in Veyra and what
 reporters can expect in return. Veyra is in early development: only the code in
-this repository (the Discord bot, the website with account registration and
-sign-in, shared packages, and the Prisma data layer) exists today. The first
+this repository (the Discord bot, the NestJS API, the website with its health
+endpoint, `packages/shared` and the Prisma data layer) exists today. The first
 release, [`v0.1.0`](https://github.com/P4ciuf/veyra/releases/tag/v0.1.0), was
 published on 2026-11-27 as a pre-release from commit `28fce8f`.
 
 ## Supported Versions
 
-Veyra follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) but is
-still in the `0.x` pre-release stage. The only published release is
-[`v0.1.0`](https://github.com/P4ciuf/veyra/releases/tag/v0.1.0); the work is
-recorded in [CHANGELOG.md](./CHANGELOG.md) under `[Unreleased]` and `[v0.1.0]`.
+Veyra follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The
+root manifest is at `1.0.0`, the baseline prepared after the `v0.3.0` release;
+the published tags are `v0.1.0`, `v0.2.0` and `v0.3.0`, with `v0.3.0` the latest.
+The work is recorded in [CHANGELOG.md](./CHANGELOG.md) under `1.0.0`, `[v0.3.0]`,
+`[v0.2.0]` and `[v0.1.0]`.
 
-| Version                 | Security fixes                 |
-| ----------------------- | ------------------------------ |
-| `main` (default branch) | Yes                            |
-| `v0.1.0` (pre-release)  | Yes, in the next `0.x` release |
+| Version                               | Security fixes           |
+| ------------------------------------- | ------------------------ |
+| `main` (default branch, root `1.0.0`) | Yes                      |
+| `v0.3.0` (latest published tag)       | Yes, in the next release |
 
 Security fixes are applied to the `main` branch and included in the next
-release. Because `v0.1.0` is the only published version and the project is in
+release. Because `v0.3.0` is the latest published version and the project is in
 early development, older released versions are not maintained separately.
 
 ## Reporting a Vulnerability
@@ -77,9 +78,9 @@ Veyra follows **coordinated disclosure**:
 
 In scope:
 
-- Code in this repository: `apps/discordBot`, `apps/site`, `shared`, `database`,
-  and the infrastructure configuration (Dockerfiles, `docker-compose.yaml`,
-  `nginx/`).
+- Code in this repository: `apps/discordBot`, `apps/api`, `apps/site`,
+  `packages/shared`, `packages/database`, and the infrastructure configuration
+  (Dockerfiles, `docker-compose.yaml`, `nginx/`, `ssl/`).
 - The `veyra.json` submission contract: validation bypasses, secret-handling
   flaws, or misleading documentation in the [Veyra Bot Metadata
   Specification](./docs/specifications/bot-metadata.md) and its

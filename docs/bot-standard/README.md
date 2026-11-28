@@ -35,7 +35,8 @@ List every slash command and every text command (if supported). Do not document 
 
 ## Installation
 
-1. Download or clone this repository.
+1. Download or clone this repository, checking out the branch for the
+   version you want to run.
 2. Copy `.env.example` to `.env`.
 3. Set `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` in `.env`.
 4. Review and edit `global_settings.json`.
@@ -80,7 +81,7 @@ Do not put secrets, tokens, passwords, or private keys in this file.
 
 ### Veyra metadata manifest
 
-A submitted bot repository must also contain `veyra.json` in its root. It declares the submission and catalog metadata: name, description, category, version, license, repository, runtime, and environment variables. It is not a runtime configuration file. The template directory in this documentation set does not ship a `veyra.json`; copy a valid example from the [metadata specification](../specifications/bot-metadata.md) into the bot repository root.
+A submitted bot repository must also contain `veyra.json` at the root of each version branch. It declares the submission and catalog metadata: name, description, category, version, license, repository, runtime, and environment variables. It is not a runtime configuration file. The template directory in this documentation set does not ship a `veyra.json`; copy a valid example from the [metadata specification](../specifications/bot-metadata.md) into the root of each version branch.
 
 Keep it consistent with this README, `.env.example`, and `LICENSE`. The manifest must validate against the [official JSON Schema](../../schemas/bot-metadata.schema.json); see the [Veyra Bot Metadata Specification](../specifications/bot-metadata.md) for every field and example.
 

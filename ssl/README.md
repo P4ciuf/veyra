@@ -1,21 +1,25 @@
 # TLS certificates for the nginx service
 
-The nginx service mounts this directory read-only at `/etc/nginx/ssl`, and the
-commented HTTPS server block in `nginx/nginx.conf` expects exactly two files:
+The nginx service mounts this directory read-only at `/etc/nginx/ssl`; the HTTPS
+server block in `nginx/nginx.conf` is active and expects exactly two files:
 
 | File            | Used by nginx directive | Content                               |
 | --------------- | ----------------------- | ------------------------------------- |
 | `fullchain.pem` | `ssl_certificate`       | Leaf certificate + intermediate chain |
 | `privkey.pem`   | `ssl_certificate_key`   | Private key for the certificate       |
 
-The active nginx configuration does not read these files because the HTTPS server
-block is still commented out. The directory is mounted read-only into the nginx
-container, and the pair becomes required once that block is enabled.
+Both files are gitignored; only this README is versioned. Never commit them.
 
-For a real deployment, generate these with Let's Encrypt (certbot) or any CA for
-the domain configured as `server_name` in `nginx/nginx.conf`.
+The pair shipped for local development is **self-signed** with `CN=localhost`
+(no subject alternative name). Browsers and `curl` will report a trust warning
+until the CA is trusted locally; use `curl -k` for local checks.
 
-For local testing you can generate a self-signed pair (any hostname):
+For a real deployment, replace the pair with certificates from Let's Encrypt
+(certbot) or another CA that covers the public hostname at which nginx is
+reached; `server_name` is `_` (catch-all) in `nginx/nginx.conf`, so a concrete
+hostname must be configured before requesting a CA certificate. Then reload
+nginx. To regenerate a local self-signed
+pair (this overwrites the existing files, so only do it for local testing):
 
 ```sh
 openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
@@ -23,4 +27,5 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
   -subj "/CN=localhost"
 ```
 
-Certificate and key files are gitignored; only this README is versioned.
+HTTP requests on port 80 are redirected to HTTPS on port 443; there is no
+plain-HTTP listener for the site or the API.

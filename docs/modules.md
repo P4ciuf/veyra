@@ -5,6 +5,21 @@ it exports, how to call it, and the edge cases that are visible from the code. I
 a reference for contributors working on the applications. The high-level picture is
 in [Architecture](./architecture.md).
 
+## NestJS API (`apps/api`)
+
+The package is named `api` and is ESM (`"type": "module"`); compiled imports use
+`.js` specifiers. `src/config/environment.ts` exports the `ApiConfig` interface,
+the `ApiNodeEnv` union and `validateEnvironment(config)`. The validator accepts a
+raw environment record, defaults `NODE_ENV` to `production`, `HOST` to `0.0.0.0`,
+`PORT` to `3000` and `OBSERVE_SERVICE_ID` to `api`, and throws a single error
+listing every invalid known value. Blank optional values become `undefined`.
+
+`AppModule` registers `ConfigModule.forRoot({ isGlobal: true, validate })` and
+`ObserveModule.forRootAsync(...)`, which reads the optional Observe credentials
+through `ConfigService`. `main.ts` creates the app with the Observe instrument,
+then calls `app.listen(PORT, HOST)` with both values from `ConfigService`.
+`AppController.getHello()` returns `Hello World!` from `AppService.getHello()`.
+
 ## Discord bot (`apps/discordBot`)
 
 The package name is `discord-bot`; the directory is `apps/discordBot`. It runs as
@@ -257,12 +272,17 @@ Do not use `console` in application code; use this facade.
 export * from "@prisma/client";
 export { PrismaPg } from "@prisma/adapter-pg";
 export { prisma } from "./setup";
+export * from "./hash";
+export * from "./repository";
+export * from "./types";
 ```
 
 The barrel re-exports the full generated client surface, including `PrismaClient`,
 the `Prisma` namespace, and generated enums, plus the lazily initialized `prisma`
-singleton. Importing it does not read environment variables or construct a client:
-the singleton resolves those on first use. A generated Prisma client must exist
+singleton, the Argon2id helpers, and the repository functions with their custom
+types. Importing it does not read environment variables or construct a client:
+the singleton resolves those on first use, and repositories read their delegates
+inside each function for the same reason. A generated Prisma client must exist
 (`pnpm --filter database generate`) before this module can be imported.
 
 ### `src/env.ts` — `ENV`
@@ -271,9 +291,10 @@ the singleton resolves those on first use. A generated Prisma client must exist
 export const ENV: { databaseUrl: string | undefined };
 ```
 
-A snapshot of `process.env.DATABASE_CONNECTION_STRING`, loaded with `dotenv.config()`
-from the process working directory at import time. This is distinct from how the
-Prisma CLI loads `database/.env` (see [Configuration](./configuration.md#database-variables-in-detail)).
+A snapshot of `process.env.DATABASE_CONNECTION_STRING` taken at import time. The
+host process supplies the value (Compose for the applications, the shell for the
+Prisma CLI); neither this module nor `prisma.config.ts` reads a package-local
+`.env` file (see [Configuration](./configuration.md#database-variables-in-detail)).
 
 ### `src/setup.ts` — `prisma`
 
@@ -288,15 +309,66 @@ when the value is missing or empty, but only on first use, so importing the barr
 is side-effect free. The message keeps a historical name even though the variable
 actually read is `DATABASE_CONNECTION_STRING`. The package `exports` map exposes
 only the root entry, so this singleton is reachable through the barrel, not a
-`database/src/setup` subpath; the site auth and registration code imports it from
-the barrel.
+`database/src/setup` subpath. No application imports it today: the retained
+repositories and their root-level tests use it directly.
+
+### `src/hash.ts` — password helpers
+
+```ts
+export async function createHash(password: string): Promise<string>;
+export async function verifyHash(password: string, hashedPassword: string): Promise<boolean>;
+```
+
+`createHash` derives Argon2id hashes with `memoryCost: 19456`, `timeCost: 2` and
+`parallelism: 1`; `verifyHash` delegates to `argon2.verify` and reads the
+parameters back from the encoded hash, so changing these constants affects only
+hashes created afterwards. The user repository uses both helpers; they are
+reachable through the barrel.
+
+### `src/repository/` and `src/types/` — data access
+
+Domain modules (`user`, `warn`, `ticket`, `reviews`, `privateTest`,
+`distribution`, `bots`, `authorizedDeveloper`, `auth`) export
+`create`/`find`/`delete` helpers, with `update` helpers only where the model is
+editable (`user`, `ticket`, `authorizedDeveloper`, `account`, `session`, `bot`);
+`warn`, `distribution`, `reviews` and `privateTest` have no update helper, and
+`user` has no delete helper. Finders take Prisma `WhereInput` filters and, except
+for the list helpers, have a `getOrThrow` overload that switches from `findFirst`
+to `findFirstOrThrow`. Relation writes accept scalar foreign keys (`botId`,
+`versionId`, `categoryName`, `categoryDiscordId`, `discordUserId`, `userId`) and
+translate them into Prisma `connect` blocks; `createDistribution` connects the
+optional user only when an id is supplied and derives the 72-hour `expiresAt`
+itself. The composite keys of `Account` and `VerificationToken` are exposed as
+`{ provider, providerAccountId }` and `{ identifier, token }`, then mapped onto
+Prisma's compound unique inputs.
+
+The current schema stores release metadata on `BotVersion`: `version` is unique
+per bot and `repositoryUrl` holds the public source URL, while `Bot` keeps only
+its name and category relation. `Distribution.userId` is nullable, so a package
+can exist without a site owner. `Warn` has a single `User` relation
+(`warnAddByUser`); `warnedDiscordUserId` is a plain Discord id with no foreign
+key. Note that the repository input types still `Pick` the older
+`version`/`filePath`/`changelog` fields from the generated client; see the
+migration notes in [Data model and storage](./data-model.md).
+
+The companion `src/types/` modules define the public inputs and results with
+`Pick`/`Omit` over the generated model and Prisma input types, and
+`Prisma.*GetPayload` for results that include relations (`FullBot`, `TotalTicket`,
+`FullReview`, `SafeUser`, `FullAuthorizationRequest`, ...). The `auth` and
+`authorizedDeveloper` modules share `satisfies Prisma.*Select` constants with
+their types, so a single selection drives both the query and its return type:
+OAuth tokens, session tokens and `User.passwordHash` are never selected. No
+application consumes these helpers yet; they are a typed surface for future
+platform code, covered by root-level tests. `BotVersion` and
+`VerificationToken` have no update helper: releases are immutable and tokens are
+single-use.
 
 ### `prisma.config.ts`
 
 Default-exports a `defineConfig` object with `schema: "prisma"`, migrations at
 `prisma/migrations`, and `datasource.url` from `process.env.DATABASE_CONNECTION_STRING`.
-It calls `dotenv.config({ path: ".env" })`, which resolves to `database/.env` when the
-package scripts run with `database/` as the working directory.
+The value comes from the host environment (Compose injects it into the `migrate`
+container); no `.env` file is loaded by the config itself.
 
 ## Website (`apps/site`)
 
@@ -319,164 +391,9 @@ font variables.
 export default function Home();
 ```
 
-Client component rendering the placeholder landing page at `/`. It shows one
-`Sign In` button that calls `useRouter().push(ROUTES.signIn)` on click; `redirect`
-is not used because it would run during render. The catalog described in the root
-README is not implemented.
-
-### `src/app/signin/page.tsx` and `src/app/register/page.tsx`
-
-```tsx
-export const metadata: Metadata;
-export default function SignInPage();
-export default function RegisterPage();
-```
-
-Server components that own browser metadata and mount the corresponding client
-form. `/signin` matches `pages.signIn` and `pages.error` in `lib/authConfig.ts`;
-`/register` follows the same convention because NextAuth has no registration page
-setting. The sign-in page wraps the form in `<Suspense>` because the client form
-reads `?error=` with `useSearchParams`; neither page implements authentication
-itself. The sign-in form calls `signIn` from `next-auth/react` for both credentials
-and OAuth, and the registration form posts to `/api/auth/register`.
-
-### `src/app/signout/page.tsx` and `src/app/account/page.tsx`
-
-Server components mounting the client controls `SignOutForm` and
-`AccountProviders` inside `AuthShell`. `/signout` is the page configured as
-`pages.signOut`; its button calls `signOut({ callbackUrl: "/", redirect: true })`
-and exposes a locked state plus an error alert if the POST fails. `/account`
-manages the OAuth identities linked to the current user: it fetches the list from
-`/api/account/providers` on mount and offers an unlink button per registered
-provider. Neither page reads session data during server rendering.
-
-### `src/services/accountProviders.ts`
-
-```ts
-export type UnlinkOutcome =
-  | "unlinked"
-  | "invalid-provider"
-  | "not-linked"
-  | "unknown-user"
-  | "last-sign-in-method";
-export async function listLinkedProviders(userId: string): Promise<OAuthProviderId[]>;
-export async function unlinkProvider(userId: string, provider: string): Promise<UnlinkOutcome>;
-```
-
-`listLinkedProviders` filters `Account.provider` values through `isOAuthProviderId`
-and returns them in the order used by the sign-in screen, ignoring ids from an old
-configuration. `unlinkProvider` rejects unregistered ids before any query, checks
-that the user row and the link exist, and refuses to remove the last sign-in
-method of a passwordless user. Deletion uses `deleteMany` on `(userId, provider)`;
-a zero count is reported as `not-linked`. `User.discordId` is intentionally left
-untouched because other models reference it.
-
-### `src/app/api/account/providers/route.ts`
-
-```ts
-export async function GET(req: NextRequest): Promise<NextResponse>;
-export async function DELETE(req: NextRequest): Promise<NextResponse>;
-```
-
-Both handlers identify the user from `getToken({ req, secret, secureCookie })`, so
-the id comes from the signed JWT rather than the request. Missing `NEXTAUTH_SECRET`
-returns 500, no session returns 401. `DELETE` validates a `{ provider }` body and
-maps the service outcomes to 200 (with the remaining providers), 400, 404, 409 and
-401; unexpected failures are logged and return 500.
-
-### `src/components/authShell.tsx`, `formField.tsx`, `signInForm.tsx`, `registerForm.tsx`
-
-`AuthShell` supplies the skip link, `<main>` landmark, single `<h1>` and footer
-cross-link. `FormField` renders a labelled input with password reveal, help/error
-text and the required ARIA wiring. The two form components hold client-side state,
-validate on blur/submit and expose loading, error and success states. `signInForm.tsx`
-also renders one labelled button per entry in `OAUTH_PROVIDER_OPTIONS`, with inline
-brand SVG icons, a spinner and a disabled state shared with the credentials form.
-`auth.module.css` is imported into `globals.css` together with
-`docs/brand-identity/tokens/tokens.css` and uses `--vy-*` tokens for colors,
-spacing, typography, radius, motion and elevation; a few literal values remain for
-border widths and font weights.
-
-### `src/lib/oauth.ts`, `authError.ts`, `authUser.ts`
-
-`OAUTH_PROVIDER_IDS`, `OAuthProviderId` and `OAUTH_PROVIDER_OPTIONS` are the single
-source of truth for the three provider buttons; `isOAuthProviderId` is a type guard.
-`readAuthErrorMessage` maps a NextAuth `?error=` code to a generic, non-leaking
-message and `PROVIDER_FAILURE_MESSAGE` covers a rejected client-side redirect.
-`completePlatformUser` derives the required `username` (email local part, or the
-existing `user-<hex>` fallback) and mirrors the provider `image` into `avatarUrl`.
-
-### `src/lib/authConfig.ts`, `src/services/authAdapter.ts`
-
-```ts
-export interface AuthEnvironment { /* OAuth client ids/secrets, NEXTAUTH_* */ }
-export type DiscordIdPersister = (userId: string, discordId: string) => Promise<boolean>;
-export function buildAuthOptions(
-  env: AuthEnvironment,
-  adapter: Adapter,
-  persistDiscordId: DiscordIdPersister,
-): NextAuthOptions;
-export function createAuthAdapter(base: Adapter): Adapter;
-```
-
-`buildAuthOptions` registers GitHub, Google, Discord and Credentials, sets JWT
-sessions, maps `pages.signIn` and `pages.error` to `/signin` and `pages.signOut`
-to `/signout`, and derives `Secure` cookies from `NEXTAUTH_URL`. It leaves `allowDangerousEmailAccountLinking`
-disabled, so no account is taken over from an unverified email match. Its Discord
-provider maps the profile id into `discordId`, and its `signIn` event passes that
-id to `persistDiscordId` after every Discord sign-in (new, returning or explicitly
-linked). The event logs a failed write through the shared logger instead of
-throwing, so a valid OAuth login is not turned into an error redirect.
-`createAuthAdapter` wraps only `createUser`, adding the platform columns and
-forwarding `discordId` before delegating to the Prisma adapter.
-
-### `src/services/auth.ts` and `src/services/hash.ts`
-
-```ts
-async function getUser(options: Prisma.UserWhereInput): Promise<User | null>;
-async function createUser(inputData: {
-  email: string;
-  password: string;
-  username?: string;
-  avatarUrl?: string;
-}): Promise<User>;
-async function setUserDiscordId(userId: string, discordId: string): Promise<boolean>;
-export { getUser, createUser, setUserDiscordId };
-
-export async function createHash(password: string): Promise<string>;
-export async function verifyHash(password: string, hashedPassword: string): Promise<boolean>;
-```
-
-`getUser` forwards a Prisma filter to `prisma.user.findFirst`. `createUser` hashes
-the plaintext password with Argon2id and passes only `email`, `username` (a
-`user-<hex>` fallback when omitted), `avatarUrl` (when supplied) and `passwordHash`
-to `prisma.user.create`; the plaintext password is never persisted. `createHash`
-uses Argon2id with `memoryCost: 19456`, `timeCost: 2` and `parallelism: 1`;
-`verifyHash` delegates to `argon2.verify`. These parameters are fixed because
-changing them would invalidate stored hashes. `setUserDiscordId` updates an
-existing user row when `discordId` is null or different; it first checks that no
-other row owns the id and uses `updateMany` so the write is a no-op when the id is
-already correct, never creating a duplicate user. It returns `true` when the id is
-stored (or already present) and logs a warning with both row ids before returning
-`false` on a conflict, instead of skipping the write silently.
-
-### `src/app/api/auth/[...nextauth]/route.ts`
-
-Exports `GET` and `POST` from one `NextAuth(...)` handler. It wires
-`createAuthAdapter(PrismaAdapter(prisma))`, passes `process.env` and
-`setUserDiscordId` to `buildAuthOptions` and attaches the shared Winston logger.
-Provider profiles, session policy, Discord id persistence and error routing are
-defined in `lib/authConfig.ts`.
-
-### `src/lib/routes.ts` and `src/lib/authForm.ts`
-
-`ROUTES` centralises the frontend paths (`/signin`, `/signout`, `/register`,
-`/api/auth/register`, `/`, `/account`, `/api/account/providers`); it mirrors the
-NextAuth `pages` block defined in `lib/authConfig.ts` without importing the
-server-only auth handler. `validateSignIn`, `validateRegister` and
-`hasFieldErrors` implement client-side checks that match the registration
-endpoint's limits (username 3–24, email format and 254-character cap, password
-8–128) plus password confirmation. No extra password policy is defined.
+Server component rendering the placeholder landing page at `/` with the project
+name and no interactive controls. The catalog described in the root README is not
+implemented.
 
 ### `src/app/api/health/route.ts`
 
@@ -485,7 +402,11 @@ export function GET(): Response;
 ```
 
 Returns `Response.json({ ok: true })` with status 200. The handler has no
-dependencies and is consumed by the `site` healthcheck in `docker-compose.yaml`.
+parameters, dependencies or error branch and is consumed by the `site` healthcheck
+in `docker-compose.yaml`. It is the site's only API endpoint: the former
+authentication, registration and linked-provider routes, their UI pages and their
+shared form helpers were removed with them. The separate NestJS service in
+`apps/api` exposes `GET /` (see the first section of this document).
 
 ### `next.config.ts`
 

@@ -2,22 +2,22 @@
 
 This document describes the Prisma schema, the generated client, and how the data
 layer is intended to be used. The schema is split across
-`database/prisma/schema/*.prisma` files and applied through six SQL migrations in
-`database/prisma/migrations/`.
+`packages/database/prisma/schema/*.prisma` files and applied through seven SQL
+migrations in `packages/database/prisma/migrations/`.
 
-**Current status:** the site reads and writes `User` rows through
-`apps/site/src/services/auth.ts` (registration and credentials login), while the
-NextAuth handler in `apps/site/src/app/api/auth/[...nextauth]/route.ts` uses the
-Prisma adapter for `Account`, `Session` and `VerificationToken`-shaped data. The
-remaining models describe the planned features in [ROADMAP.md](../ROADMAP.md) and
-are not used by application code today. JWT sessions are enabled, so the `Session`
-table is not written by the running site.
+**Current status:** no application reads or writes these tables. The
+authentication, registration and account APIs that used `User`, `Account`,
+`Session` and `VerificationToken` were removed; the health endpoint has no
+database dependency. The typed repository layer in `packages/database/src/repository/`
+covers the models for future platform code and is exercised by root-level tests.
+The remaining models describe the planned features in [ROADMAP.md](../ROADMAP.md).
 
 ## Connection and client construction
 
 The datasource provider is `postgresql`. `schema.prisma` declares no `url`; the URL
-is supplied by `database/prisma.config.ts` from `DATABASE_CONNECTION_STRING`. The
-runtime singleton in `database/src/setup.ts` builds a `PrismaPg` driver adapter from
+is supplied by `packages/database/prisma.config.ts` from
+`DATABASE_CONNECTION_STRING`. The runtime singleton in
+`packages/database/src/setup.ts` builds a `PrismaPg` driver adapter from
 the same variable and passes it to `PrismaClient`. See
 [Configuration](./configuration.md#database-variables-in-detail).
 
@@ -44,14 +44,15 @@ erDiagram
     User ||--o{ Reviews : "discordUserId"
     User ||--o{ botAddRequest : "discordUserId"
     User ||--o{ AuthorizationRequest : "discordUserId"
-    User ||--o{ Warn : "warned / issuer"
+    User ||--o{ Warn : "warnAddByDiscordUserId"
     User ||--o{ Account : "provider + providerAccountId"
     User ||--o{ Session : "sessionToken"
     BotCategory ||--o{ Bot : "categoryName"
     Bot ||--o{ BotVersion : "botId"
     Bot ||--o{ Distribution : "botId"
     BotVersion ||--o{ Distribution : "versionId"
-    User ||--o{ Distribution : "userId"
+    User |o--o{ Distribution : "userId"
+    Ticket ||--o{ TicketMessage : "ticketId"
     PrivateTestCategory ||--o{ PrivateTestChannel : "discordId"
 ```
 
@@ -77,31 +78,25 @@ A platform user, optionally linked to a Discord account.
 | `username` | `String` | Required |
 | `avatarHash` | `String?` | Optional |
 | `avatarUrl` | `String?` | Optional; mirrors `image` for site display |
-| `email` | `String?` | Optional; unique |
-| `emailVerified` | `DateTime?` | Written by the NextAuth adapter; `null` for OAuth users |
-| `image` | `String?` | Avatar URL written by the NextAuth adapter; mirrored into `avatarUrl` |
-| `passwordHash` | `String?` | Argon2 hash used by the credentials provider |
+| `email` | `String` | Required; unique; changing it resets `emailVerified` to null |
+| `emailVerified` | `DateTime?` | Timestamp from the retired NextAuth email flow; `null` for OAuth users |
+| `image` | `String?` | Avatar URL originally written by the NextAuth adapter; mirrored into `avatarUrl` |
+| `passwordHash` | `String` | Required Argon2 hash used by the credentials provider |
 | `authorizedDeveloper` | `Boolean` | Defaults to `false` |
 | `role` | `UserRoles` | Defaults to `USER` |
 | `createdAt`, `updatedAt` | `DateTime` | Timestamps |
 
 Relations: `tickets`, `ticketMessages`, `reviews`, `addBotRequests`,
-`AuthorizationRequests`, two named `Warn` relations (`warned_user` for warnings
-issued against the user, `warned_by_user` for warnings the user issued), plus
-`accounts` and `sessions` owned by the NextAuth adapter. Several other models
-reference `discordId`, so the nullable link is effectively required for those
-records.
+`AuthorizationRequests`, the single `addWarns` relation (warnings issued by the
+user), `distributions`, plus `accounts` and `sessions` retained from the NextAuth
+adapter. Several other models reference `discordId`, so the nullable link is
+effectively required for those records.
 
-Discord sign-in writes the account id from the OAuth profile into `discordId`.
-The Discord `profile()` mapper keeps the id, `createAuthAdapter` forwards it into
-the first `User` insert, and the `signIn` event in `buildAuthOptions` calls
-`setUserDiscordId` (`src/services/auth.ts`) for returning and explicitly linked
-accounts, where NextAuth reuses the row without calling `updateUser`. That helper
-never inserts a user and skips the write if another row already owns the id, so
-the unique index and the foreign keys pointing at the column stay intact; that
-conflict is logged with both row ids instead of being silent. A failed write is
-logged as well but does not interrupt an otherwise successful OAuth login.
-GitHub, Google and credentials users keep `discordId` null.
+The authentication code that wrote `discordId` from a Discord OAuth profile was
+removed with the account APIs. The column remains nullable and is kept as the
+stable Discord identifier referenced by tickets, warnings and authorization
+requests. The backfill migration below still updates historical rows from
+`Account.providerAccountId`.
 
 ### `Account`
 
@@ -109,15 +104,16 @@ An external OAuth identity linked to a `User`: one row per provider and provider
 account id, with a composite primary key `(provider, providerAccountId)`. `userId`
 references `User.id` with `ON DELETE CASCADE`. It stores the tokens NextAuth needs
 (`access_token`, `refresh_token`, `id_token`, `expires_at`, `token_type`, `scope`,
-`session_state`, all nullable). GitHub, Google and Discord sign-ins create or reuse
-these rows. `type` is `oauth` for the three providers.
+`session_state`, all nullable). The removed GitHub, Google and Discord sign-ins created or reused these rows.
+`type` is `oauth` for the three providers; the model is retained for adapter
+parity and for the typed repository layer.
 
 ### `Session`
 
 A database session owned by the NextAuth adapter: `sessionToken` is unique,
 `userId` references `User.id` with `ON DELETE CASCADE`, and `expires` is a timestamp.
-The site uses JWT sessions because the Credentials provider cannot use database
-sessions, so no rows are written today; the table is kept for adapter parity.
+The removed site used JWT sessions because the Credentials provider cannot use
+database sessions, so no rows were written; the table is kept for adapter parity.
 
 ### `VerificationToken`
 
@@ -145,53 +141,56 @@ A published catalog entry.
 | `id` | `String` | Primary key, `cuid()` |
 | `name` | `String` | Required |
 | `categoryName` | `String` | Foreign key to `BotCategory.name` |
-| `version` | `String` | Denormalized mirror of the current `BotVersion.version` |
-| `filePath` | `String` | Path to the artifact of the currently published version |
 | `createdAt`, `updatedAt` | `DateTime` | Timestamps |
 
 The relation to `BotCategory` uses `ON DELETE RESTRICT ON UPDATE CASCADE` in the
-migration. `version` is retained for existing readers of the catalog; publishing a
-new release creates a `BotVersion` row and refreshes these two mirror fields.
+migration. `Bot` itself holds no version or artifact path: publishing a new
+release creates a `BotVersion` row.
 
 ### `BotVersion`
 
 An immutable, independently addressable release of a catalog bot. This replaces
 the single-version model with a history: a new release is a new row, so an older
-version keeps its own metadata and artifact.
+version keeps its own metadata and repository URL.
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | `String` | Primary key, `cuid()` |
 | `botId` | `String` | Foreign key to `Bot.id`, `ON DELETE CASCADE` |
 | `version` | `String` | Semver release identifier; unique together with `botId` |
-| `filePath` | `String` | Stored artifact of this exact release |
-| `changelog` | `String?` | Optional release notes |
+| `repositoryUrl` | `String` | Public source repository URL of this release (required; declared in `veyra.json`) |
 | `createdAt`, `updatedAt` | `DateTime` | Timestamps |
 
 The `@@unique([botId, version])` constraint prevents publishing the same version
 twice for one bot. Distributions reference a `BotVersion` with `ON DELETE RESTRICT`,
 so a release that was handed to users cannot be removed silently.
 
+Under the catalog model, one row corresponds to a release published from one
+branch of the bot's own GitHub repository. The schema stores the version string
+and the repository URL but no branch column, so the mapping from a row to a
+branch is established by the publication flow, not by the database. See [Veyra Bot Metadata Specification](./specifications/bot-metadata.md#2-file-location-and-naming).
+
 ### `Distribution`
 
-A generated package delivered to one user from one specific bot version. This is
-the storage half of the planned distribution flow; no application code writes these
-rows yet.
+A generated package from one specific bot version, optionally linked to one site
+user. This is the storage half of the planned distribution flow; no application
+code writes these rows yet.
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | `String` | Primary key, `cuid()` |
 | `botId` | `String` | Foreign key to `Bot.id`, `ON DELETE CASCADE` |
 | `versionId` | `String` | Foreign key to `BotVersion.id`, `ON DELETE RESTRICT` |
-| `userId` | `String` | Foreign key to `User.id`, `ON DELETE CASCADE` |
+| `userId` | `String?` | Optional foreign key to `User.id`, `ON DELETE CASCADE` |
 | `displayName` | `String?` | Non-secret name mirrored into `global_settings.json` |
 | `description` | `String?` | Non-secret description mirrored into `global_settings.json` |
 | `packagePath` | `String` | Location of the generated archive |
 | `expiresAt` | `DateTime` | Expiry of the signed link (72 hours after generation) |
 | `createdAt`, `updatedAt` | `DateTime` | Timestamps |
 
-`userId` references `User.id`, not `discordId`: email/password users have no Discord
-id but still need a distribution history. Environment values supplied by the user
+`userId` is nullable and references `User.id`, not `discordId`: email/password users
+have no Discord id but still need a distribution history, and a package can exist
+before an owner is linked. Environment values supplied by the user
 are written only into the generated `.env` and are never stored here; the signed
 download URL is derived on demand from `packagePath` and checked against
 `expiresAt`, so no long-lived credential is kept. Indexes on `(userId, createdAt)`
@@ -271,7 +270,7 @@ A support ticket backed by a Discord channel.
 | --- | --- | --- |
 | `id` | `String` | Primary key, `cuid()` |
 | `discordChannelId` | `String` | Unique; the backing Discord channel |
-| `discordUserId` | `String` | Foreign key to `User.discordId`, `ON DELETE RESTRICT` |
+| `discordUserId` | `String?` | Optional foreign key to `User.discordId`, `ON DELETE SET NULL` |
 | `type` | `TicketType` | Required |
 | `reason` | `String` | Required |
 | `status` | `TicketStatus` | Defaults to `PENDING` |
@@ -289,21 +288,22 @@ A support ticket backed by a Discord channel.
 ### `TicketMessage`
 
 A message posted inside a support ticket. Fields: `id` (`cuid()`),
-`discordUserId` (foreign key to `User.discordId`, `ON DELETE RESTRICT`), `content`,
-`createdAt`, and `updatedAt`. The model has no direct relation to `Ticket` in the
-schema; messages are tied to users, not to a ticket row.
+`ticketId` (foreign key to `Ticket.id`, `ON DELETE CASCADE`), `discordUserId`
+(foreign key to `User.discordId`, `ON DELETE RESTRICT`), `content`, `createdAt`,
+and `updatedAt`. The `ticket` relation was added in the latest migration.
 
 ### `Warn`
 
 A moderation warning issued by one user against another. `id` is an `Int` with
-`autoincrement()`. `warnedDiscordUserId` references `User.discordId` with
-`ON DELETE CASCADE`; `warnAddByDiscordUserId` references it with `ON DELETE RESTRICT`.
-The two relations are named `warned_user` and `warned_by_user` to disambiguate them.
-`reason`, `createdAt`, and `updatedAt` complete the model.
+`autoincrement()`. `warnedDiscordUserId` is a plain `String` with no foreign key:
+the constraint was dropped in the last migration, so the warned user is not
+enforced by the database. `warnAddByDiscordUserId` references `User.discordId`
+with `ON DELETE RESTRICT` through the single `warnAddByUser` relation, exposed on
+`User` as `addWarns`. `reason`, `createdAt`, and `updatedAt` complete the model.
 
 ## Migration
 
-Six migrations are present in `database/prisma/migrations/`:
+Seven migrations are present in `packages/database/prisma/migrations/`:
 
 - `20261120083712_create_initial_schema/migration.sql` creates the four enums,
   eleven tables, five unique indexes (`BotCategory.name`,
@@ -317,34 +317,45 @@ Six migrations are present in `database/prisma/migrations/`:
   drops `password`, adds `avatarUrl` and `passwordHash`.
 - `20261126233000_add_nextauth_adapter_models/migration.sql` adds `emailVerified` and
   `image` to `User` and creates `Account`, `Session` and `VerificationToken` with
-  their indexes and foreign keys. Apply it with `pnpm --filter database migrate`
-  against a local database before starting the site's auth routes.
+   their indexes and foreign keys. Apply it with `pnpm --filter database migrate`
+   against a local database when working on the retained data layer.
 - `20261127120000_backfill_discord_id_from_accounts/migration.sql` fills
   `User.discordId` for existing users that already have a Discord `Account` row:
   `Account.providerAccountId` is the stable Discord id that NextAuth uses for
   account lookup. Users with no Discord identity keep NULL and are filled on
-  their next Discord sign-in. When several Discord accounts are linked, the
+  a later Discord identity link. When several Discord accounts are linked, the
   smallest id is chosen; ids already owned by another row are left untouched so
   the unique index and its foreign keys stay valid. The statement is idempotent
    and can be re-run safely.
 - `20261127130000_add_distributions_and_bot_versions/migration.sql` creates
-   `BotVersion` and `Distribution` with their indexes and foreign keys. It is
-   purely additive: no existing table or column is changed, so current catalog
-   rows remain valid and `Bot.version` keeps its meaning until a publication flow
-   starts maintaining the version history.
+   `BotVersion` and `Distribution` with their indexes and foreign keys. It was
+   additive when applied, but the following migration removed the mirror columns;
+   see the next bullet.
+- `20261128120000_add_repository_url_and_update_user_relations/migration.sql` is
+   destructive: it drops `Bot.filePath`/`version` and
+   `BotVersion.filePath`/`changelog`, adds `BotVersion.repositoryUrl`, makes
+   `Distribution.userId` and `Ticket.discordUserId` nullable (the latter with
+   `ON DELETE SET NULL`), adds `TicketMessage.ticketId` with `ON DELETE CASCADE`,
+   makes `User.email`/`passwordHash` required, and drops the warned-user foreign
+   key on `Warn`.
 
 `migration_lock.toml` records `provider = "postgresql"`.
 
 ## Known gaps in the model
 
 - No application code writes `BotVersion` or `Distribution` rows yet: the release
-  publication flow and the distribution service are still to be implemented, and
-  `Bot.version`/`Bot.filePath` are not yet kept in sync automatically.
-- `Reviews` has no bot relation and `TicketMessage` has no ticket relation.
+  publication flow and the distribution service are still to be implemented. `Bot`
+  has no version or artifact path; releases live in `BotVersion` with
+  `repositoryUrl`, and no publication flow maintains them yet.
+- `packages/database/src/types/bots.ts` and `src/repository/bots.ts` still pick
+  `version`/`filePath`/`changelog` from the generated client, which the last
+  migration removed. They compile only against a stale generated client and need
+  a code change plus client regeneration before the package is used.
+- `Reviews` has no bot relation.
 - The lowercase `botAddRequest` and plural `Reviews` identifiers are historical and
   are kept to avoid rename-only migrations.
-- OAuth users keep `emailVerified` null; verified-email account linking is not
-  performed automatically (see [Internal API notes](./api_documentation.md)).
+- The retired OAuth flow left `emailVerified` null for its users; no automatic
+  verified-email linking exists anymore (see [Internal API notes](./api_documentation.md)).
 
 ## Related documents
 

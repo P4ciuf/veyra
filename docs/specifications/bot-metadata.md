@@ -18,7 +18,7 @@ Related documents:
 
 ## 1. Purpose and scope
 
-Every bot submitted to the Veyra catalog must include a `veyra.json` manifest in the root of its repository. The manifest is the single source of truth for the metadata Veyra uses to:
+Every bot submitted to the Veyra catalog must include a `veyra.json` manifest in the root of each version branch of its dedicated repository. The manifest is the single source of truth for the metadata Veyra uses to:
 
 1. list the bot in the catalog;
 2. validate the submission automatically;
@@ -57,15 +57,32 @@ The submission system is expected to apply both:
 ## 2. File location and naming
 
 - The file must be named exactly `veyra.json`, in lowercase.
-- It must be located in the root of the submitted repository, next to `README.md` and `LICENSE`.
+- It must be located in the root of the submitted version branch, next to `README.md` and `LICENSE`.
 - It must contain exactly one JSON object.
 - It must be encoded as UTF-8 without a byte-order mark.
 - It must be strict JSON: no comments, no trailing commas, and no unquoted keys.
 - Veyra does not accept alternative names such as `bot.json`, `metadata.json`, `.veyra.json`, `veyra.yaml`, or `veyra.yml`.
 
-A repository represents one submitted bot. Version 1.0 of this specification does not define a monorepo layout for multiple independently submitted bots; split such bots into separate repositories, or submit one manifest for the bot the repository is being submitted for.
+A repository represents exactly one submitted bot. Each released version of that bot lives on its own branch in the same repository; the catalog identifies a release through the repository and the version declared by the manifest at the root of that branch. Version 1.0 does not define a monorepo layout for multiple bots, version subdirectories, or tag-based versioning: use one repository per bot and one branch per version.
 
-Every submitted release must contain a manifest whose `version` matches the release being submitted. The catalog may keep older validated versions alongside newer ones, each with its own manifest snapshot.
+Every submitted release is read from its own version branch and must contain a manifest whose `version` matches that release. The catalog may keep older validated versions alongside newer ones, each with its own manifest snapshot taken from its branch.
+
+### 2.1 Repository and version branches
+
+**Example** (the repository URL is the same fictitious URL used in section 11; branch names are placeholders because this specification does not define a naming rule):
+
+```text
+Repository: https://github.com/example-org/example-bot   # one bot per repository
+
+branch for version 1.4.2 -> veyra.json at the branch root has "version": "1.4.2"
+branch for version 1.4.3 -> veyra.json at the branch root has "version": "1.4.3"
+
+Catalog reference (illustrative): repository = https://github.com/example-org/example-bot, version = 1.4.2
+```
+
+The same repository is used for every version of the bot. A new release is published on a new branch; an already published branch is not edited in place. The catalog pairing of `repository` plus `version` identifies which branch to retrieve. There is no catalog entry file format defined in this repository, so the example above illustrates the mapping only.
+
+Specification 1.0 does not prescribe branch names: it does not require the branch name to equal the `version` string or to carry a `v` prefix. The naming rule remains an open point for the publication flow.
 
 ---
 
@@ -73,14 +90,14 @@ Every submitted release must contain a manifest whose `version` matches the rele
 
 The submission system is planned for [Phase 7 of the roadmap](../../ROADMAP.md#phase-7--submission-system). The behavior below is the expected contract for that system. It is written as a sequence so developers know exactly what happens to their manifest and where a submission can fail.
 
-1. **Retrieve the submission.** Veyra retrieves the submitted repository through its public HTTPS URL, or receives an uploaded source archive when the website supports uploads.
-2. **Locate the manifest.** Veyra looks for `veyra.json` in the root of the submitted source tree. A manifest in a subdirectory does not satisfy the requirement.
+1. **Retrieve the submission.** Veyra retrieves the bot's repository through its public HTTPS URL and selects the branch for the submitted version, or receives an uploaded source archive when the website supports uploads.
+2. **Locate the manifest.** Veyra looks for `veyra.json` in the root of the submitted version branch. A manifest in a subdirectory does not satisfy the requirement.
 3. **Parse the JSON.** Veyra parses the file as strict JSON. Invalid JSON is rejected before any metadata is read.
 4. **Validate against the official schema.** Veyra validates the parsed object against [`schemas/bot-metadata.schema.json`](../../schemas/bot-metadata.schema.json) using a JSON Schema Draft 2020-12 validator.
 5. **Reject invalid submissions with clear, actionable errors.** Each error identifies the JSON Pointer location, the violated constraint, the expected value or format, and a suggested fix. Veyra does not extract or publish partial metadata from an invalid manifest.
 6. **Run semantic and security checks.** After schema validation, Veyra checks the rules that JSON Schema cannot express: unique variable names, SPDX License List membership, catalog license policy, and credential-like values. A manifest that passes the schema can still be rejected at this stage.
 7. **Extract metadata only after successful validation.** Veyra uses the validated fields to create the catalog listing (name, description, category, version, license, repository), to expose language and runtime filters, to build the configuration form from `variables`, and to generate the distribution package and its `.env` file.
-8. **Store the validated snapshot.** Veyra keeps the validated manifest with the submitted version. When a new version is submitted, its manifest is validated independently before publication; an invalid update never replaces a valid published version.
+8. **Store the validated snapshot.** Veyra keeps the validated manifest with the submitted version. When a new version is submitted from its own branch, that manifest is validated independently before publication; an invalid update never replaces a valid published version.
 9. **Report the result.** The submitter sees the submission status and any validation errors. Publication still requires the technical, security, and staff review described in [Adding Your Bot to the Veyra Catalog](../ADDING_BOTS.md).
 
 A submission that fails at step 2, 3, 4, or 6 is not published and is not partially imported into the catalog.
@@ -178,7 +195,7 @@ Examples:
 | Build metadata | Accepted, for example `1.4.2+build.17` |
 | Pattern | Official SemVer 2.0.0 pattern (see the schema) |
 
-`version` is the version of the bot release contained in the submitted repository. It must match the release that is being submitted. See [section 9](#9-versioning) for the meaning of MAJOR, MINOR, and PATCH.
+`version` is the version of the bot release on the submitted version branch. It must match the release that is being submitted. See [section 9](#9-versioning) for the meaning of MAJOR, MINOR, and PATCH.
 
 ### 5.6 `license`
 
@@ -204,9 +221,9 @@ Examples:
 | Maximum length | 2048 characters |
 | Pattern | `^https://[^\s]+$` |
 
-`repository` points to the public source code of the bot. It must be reachable by the Veyra team for review and by the distribution system, and it must be the repository that contains the submitted `veyra.json`.
+`repository` points to the public source code of the bot. It must be reachable by the Veyra team for review and by the distribution system, and it must be the single repository dedicated to this bot that contains the submitted `veyra.json` at the root of each version branch.
 
-The URL must not contain whitespace, credentials, query-string tokens, or fragments that carry secrets. If the repository contains private submodules or private assets required to run the bot, the submission is not eligible for the public catalog.
+Declare the base repository URL here, not a link to one version branch: the catalog pairs this URL with `version` to identify the release to retrieve. The URL must not contain whitespace, credentials, query-string tokens, or fragments that carry secrets. If the repository contains private submodules or private assets required to run the bot, the submission is not eligible for the public catalog.
 
 ---
 
@@ -380,7 +397,7 @@ All three numeric components are required. For example, `1.0` is invalid; `1.0.0
 
 Pre-release versions (`2.0.0-beta.1`) and build metadata (`1.4.2+build.17`) are accepted by the schema. A pre-release may be submitted to the catalog when the catalog accepts pre-release releases; the catalog must display it as a pre-release, not as a stable release. Build metadata does not affect version precedence.
 
-The manifest `version` must match the release being submitted. The catalog may keep multiple versions of the same bot, each with its own validated manifest. An update is a new submission of a new version, not an in-place edit of a published version.
+The manifest `version` must match the release being submitted on its own branch. The catalog may keep multiple versions of the same bot, each with its own branch and validated manifest snapshot. An update is the submission of a new version branch in the same repository, not an in-place edit of a published branch.
 
 ### 9.2 Manifest format version
 
@@ -916,7 +933,7 @@ The error codes below are the expected stable identifiers for the planned submis
 
 | Code | Layer | Cause | Fix |
 |---|---|---|---|
-| `VEYRA-MANIFEST-001` | Retrieval | `veyra.json` is missing from the repository root. | Add `veyra.json` at the root, next to `README.md`. |
+| `VEYRA-MANIFEST-001` | Retrieval | `veyra.json` is missing from the root of the submitted version branch. | Add `veyra.json` at the branch root, next to `README.md`. |
 | `VEYRA-MANIFEST-002` | Parsing | The file is not valid JSON. | Remove comments and trailing commas; validate the file with a JSON parser. |
 | `VEYRA-MANIFEST-003` | Schema | A required top-level or nested property is missing. | Add the property named in the error. The required top-level properties are listed in section 4. |
 | `VEYRA-MANIFEST-004` | Schema | `category` is not one of the ten controlled values. | Use a value from [section 8](#8-categories). |
@@ -953,3 +970,4 @@ If several errors are present, Veyra reports all schema errors it can collect, n
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-11-16 | Initial Veyra Bot Metadata Specification and JSON Schema. |
+| 1.0 | 2026-11-28 | Clarified the one-repository-per-bot and one-branch-per-version model; no schema or validation change. |

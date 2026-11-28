@@ -13,7 +13,7 @@ Machine-readable submission metadata is defined separately by the [Veyra Bot Met
 
 ## 2. Required root files
 
-Every compliant repository must contain these files at its root:
+Every compliant repository must contain these files at the root of each version branch:
 
 - `README.md`
 - `veyra.json`
@@ -24,7 +24,9 @@ Every compliant repository must contain these files at its root:
 
 A `.dockerignore` is strongly recommended. A `compose.yaml` is optional.
 
-`veyra.json` is the submission and catalog manifest defined by the [Veyra Bot Metadata Specification](../specifications/bot-metadata.md). It must be located at the repository root and must validate against the [official JSON Schema](../../schemas/bot-metadata.schema.json). It is not a runtime configuration file.
+A repository contains one bot only, and each released version of that bot is maintained on its own branch. See [section 2](../specifications/bot-metadata.md#2-file-location-and-naming) of the metadata specification for the repository and version-branch model.
+
+`veyra.json` is the submission and catalog manifest defined by the [Veyra Bot Metadata Specification](../specifications/bot-metadata.md). It must be located at the root of the submitted version branch and must validate against the [official JSON Schema](../../schemas/bot-metadata.schema.json). It is not a runtime configuration file.
 
 ## 3. README requirements
 
@@ -46,7 +48,7 @@ Do not list unimplemented features or commands.
 
 ## 4. global_settings.json
 
-This file must be valid JSON and live in the repository root. It contains general, non-secret settings that users may change without editing source code.
+This file must be valid JSON and live in the root of each version branch. It contains general, non-secret settings that users may change without editing source code.
 
 `global_settings.json` is the runtime configuration file. It is separate from `veyra.json`, which declares submission and catalog metadata such as name, description, category, version, license, runtime, and environment variables. Keep the two files consistent, but do not merge them.
 
@@ -104,9 +106,9 @@ The actual website and Discord invite URLs must be supplied by Veyra. Repositori
 
 ## 8. Docker requirement
 
-Every bot must include a working `Dockerfile` at the repository root. It must:
+Every bot must include a working `Dockerfile` at the root of each version branch. It must:
 
-- Build successfully from the repository root.
+- Build successfully from that branch root.
 - Install or include the correct runtime and dependencies.
 - Start the bot using its actual production startup command.
 - Read `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` from runtime environment variables.
@@ -144,9 +146,10 @@ Any programming language, runtime, framework, or Discord library is permitted. T
 
 A submission is compliant only when all applicable checks pass:
 
-- [ ] Required root files exist, including `veyra.json`.
+- [ ] Required root files exist at the root of each submitted version branch, including `veyra.json`.
+- [ ] The repository contains one bot only, with one branch per version.
 - [ ] `veyra.json` validates against the [official JSON Schema](../../schemas/bot-metadata.schema.json).
-- [ ] The manifest `version` matches the submitted release.
+- [ ] The manifest `version` matches the submitted version branch.
 - [ ] The manifest `category` is one of the controlled values.
 - [ ] The manifest `variables` match `.env.example` and the README.
 - [ ] The manifest `license` matches `LICENSE` and uses a valid SPDX identifier or simple expression.
@@ -164,5 +167,7 @@ A submission is compliant only when all applicable checks pass:
 ## 12. Versioning
 
 VBS uses semantic versioning. A bot submission must identify the VBS version it follows in its README or documentation. Breaking changes to mandatory requirements require a new major standard version.
+
+Each bot has its own repository and each bot version has its own branch in that repository. A new release is added on a new branch; a published branch is not edited in place. Veyra does not prescribe branch names in this revision. The repository and branch model is defined in [Veyra Bot Metadata Specification §2](../specifications/bot-metadata.md#2-file-location-and-naming).
 
 The manifest format has its own `schemaVersion` (`"1.0"` for this revision), which is independent from the VBS version and from the bot's `version`. See [Veyra Bot Metadata Specification §9](../specifications/bot-metadata.md#9-versioning) for the relationship between the three version numbers.

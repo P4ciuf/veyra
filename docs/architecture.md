@@ -12,19 +12,21 @@ variables and build/tool configuration, see [Configuration](./configuration.md).
 
 ## Repository shape
 
-Veyra is a pnpm workspace (`pnpm-workspace.yaml`). Four packages are defined:
+Veyra is a pnpm workspace (`pnpm-workspace.yaml`). Five packages are defined:
 
 | Workspace directory | Package name | Role | Current state |
 | --- | --- | --- | --- |
+| `apps/api` | `api` | NestJS API service | Minimal scaffold with validated `@nestjs/config` configuration, explicit host/port binding and a root liveness route; Observe telemetry is optional |
 | `apps/discordBot` | `discord-bot` | Official Discord bot | Runnable skeleton: env validation, module auto-loading, login, graceful shutdown |
-| `apps/site` | `site` | Official website | Next.js 16 app: placeholder landing page, sign-in/register screens, auth API routes and a health endpoint |
-| `shared` | `shared` | Cross-package utilities | Winston logger facade, imported by the bot as `import { logger } from "shared"` |
-| `database` | `database` | Prisma data layer | Generated client, PostgreSQL driver adapter and lazy `prisma` singleton; imported by the site |
+| `apps/site` | `site` | Official website | Next.js 16 app: placeholder landing page and the health endpoint (the site's only API) |
+| `packages/shared` | `shared` | Cross-package utilities | Winston logger facade, imported by the bot as `import { logger } from "shared"` |
+| `packages/database` | `database` | Prisma data layer | Generated client, PostgreSQL driver adapter, lazy `prisma` singleton and typed repositories; no application imports it today |
 
-Both applications declare `database` and `shared` as workspace dependencies. The
-site imports `database` from its registration route, its NextAuth catch-all route
-and its auth service; the bot declares the dependency but does not import it.
-There are no other workspace packages.
+The bot declares `shared` and imports it; it also declares `database` without
+importing it. The API declares both workspace packages without importing them
+yet, so its image builds them before deploying production dependencies. The site
+declares only `next`, `react` and `react-dom`. The `database` package is kept for
+its repository layer and its own tests. There are no other workspace packages.
 
 Supporting directories at the repository root:
 
@@ -33,11 +35,16 @@ Supporting directories at the repository root:
 | `tests/` | Root-level Vitest suite and loader fixture modules |
 | `schemas/` | Machine-readable JSON Schema for the `veyra.json` submission manifest |
 | `docs/` | All project documentation (this directory) |
-| `catalog/` | Placeholder for catalog data and assets; currently only `.gitkeep` |
 | `.github/workflows/` | CI workflow |
 | `.husky/` | Git hook scripts |
 | `nginx/` | Reverse-proxy image and configuration for the compose stack |
 | `ssl/` | TLS certificate directory and its README |
+
+Catalog bot sources are not kept in this workspace: each bot lives in its own
+GitHub repository, and each version of a bot lives on its own branch in that
+repository. The catalog references a bot through the repository URL and the
+version declared by the manifest at the branch root; see the
+[metadata specification](./specifications/bot-metadata.md#2-file-location-and-naming).
 
 ## Component map
 
@@ -54,16 +61,17 @@ graph TD
     D --> I[discord.js Client + gateway]
     J[apps/site] --> K[GET /api/health]
     J --> L[Next.js App Router]
-    J --> P[Auth routes: /api/auth/register + NextAuth catch-all]
-    P --> M
-    M --> N[Prisma 7 + @prisma/adapter-pg]
-    M --> O[PostgreSQL]
+    M[packages/database repositories] --> N[Prisma 7 + @prisma/adapter-pg]
+    N --> O[PostgreSQL]
     A -. declared dependency, not imported .-> M
+    P[nginx :443 TLS] -->|/| J
+    P -->|/api/| Q[apps/api NestJS service]
+    Q --> R[GET / liveness probe]
 ```
 
 The dashed edge is a dependency declaration without an application import: the bot
-declares `database` but does not use it. The site imports the package from its
-registration route, NextAuth catch-all route and auth service (solid edges).
+declares `database` but does not use it. The site has no workspace dependency at
+all; the Prisma layer is exercised by the root-level tests only.
 
 ## Bot startup and runtime flow
 
@@ -98,21 +106,11 @@ reachable from Discord.
 
 `apps/site` is a Next.js 16 App Router application. `src/app/layout.tsx` provides the
 root layout (metadata, Geist font CSS variables, global stylesheet), and
-`src/app/page.tsx` renders a placeholder landing page at `/` with a Sign In button. Two
-additional App Router pages, `/signin` and `/register`, mount client forms built
-from shared components in `src/components/` and the path constants in
-`src/lib/routes.ts`. The forms validate locally; the sign-in form offers the
-existing credentials login plus "Continue with GitHub/Google/Discord" buttons that
-start a NextAuth redirect to `/api/auth/callback/<provider>` and return to `/`.
-`/signin` also renders generic messages for `?error=` codes. Two more account
-screens exist: `/signout` calls `signOut()` from `next-auth/react`, and `/account`
-lists the user's linked OAuth providers and lets them unlink one through
-`/api/account/providers`, which identifies the user from the JWT cookie and
-protects the last sign-in method. `src/lib/authConfig.ts` owns the server-side
-provider registration, scopes and session policy; the `[...nextauth]` route wires
-it to the Prisma adapter. `src/app/api/health/route.ts` returns
-`Response.json({ ok: true })` and is used by the compose healthcheck for the
-`site` service.
+`src/app/page.tsx` renders a placeholder landing page at `/`. The only API route
+is `src/app/api/health/route.ts`: it returns `Response.json({ ok: true })` with
+status 200 and is used by the compose healthcheck for the `site` service. The
+authentication, registration and linked-provider routes, their UI pages, forms
+and shared form helpers were removed with the API removal.
 
 The Next.js configuration enables `cacheComponents`, `partialPrefetching`, and a
 Turbopack rule that processes `*.css` with `@tailwindcss/turbopack`, excluding
@@ -129,32 +127,36 @@ module was imported with `NODE_ENV=development`.
 
 ## Data layer flow
 
-`database/src/index.ts` re-exports the generated `@prisma/client` surface,
-`PrismaPg` and the `prisma` singleton. The singleton lives in a separate module,
-`database/src/setup.ts`, and is lazily initialized: on the first property access
-it reads `DATABASE_CONNECTION_STRING`, builds a `PrismaPg` adapter, and constructs
-one `PrismaClient`. Importing the barrel has no such side effects, so Next.js can
-evaluate route modules during `next build` without runtime credentials; the guard
-throws on first use when the connection string is missing or empty. The Prisma CLI configured in
-`prisma.config.ts` uses the same variable from `database/.env` when run through the
-package scripts. See [Configuration](./configuration.md#database-variables-in-detail) and
+`packages/database/src/index.ts` re-exports the generated `@prisma/client` surface,
+`PrismaPg`, the `prisma` singleton, the Argon2id helpers and the typed
+repositories. The singleton lives in `src/setup.ts` and is lazily initialized: on
+the first property access it reads `DATABASE_CONNECTION_STRING`, builds a `PrismaPg`
+adapter, and constructs one `PrismaClient`. Importing the barrel has no such side
+effects; the guard throws on first use when the connection string is missing or
+empty. The Prisma CLI configured in `prisma.config.ts` reads the same variable
+from the host environment. See
+[Configuration](./configuration.md#database-variables-in-detail) and
 [Data model and storage](./data-model.md).
 
 ## Deployment topology
 
-`docker-compose.yaml` defines four services on the `veyra-net` bridge network:
-`db` (PostgreSQL 18), `site`, `nginx` (reverse proxy), and `discord-bot`. Builds for
-the two applications use the repository root as context and their own Dockerfiles;
-both images compile in a `node:24-alpine` build stage and deploy production
-dependencies into a `node:24-alpine` runtime stage without baking in `.env` files.
-The site image also carries the brand token stylesheet imported by `globals.css`;
-both images build `shared` and `database` first and restore the generated Prisma
-client after `pnpm deploy` (the site restores Turbopack's hashed externals too).
+`docker-compose.yaml` defines six services on the `veyra-net` bridge network:
+`db` (PostgreSQL 18), a one-shot `migrate` job, `api`, `site`, `nginx` (reverse
+proxy) and `discord-bot`. Builds for the three applications use the repository
+root as context and their own Dockerfiles; all images compile in a
+`node:24-alpine` build stage and deploy production dependencies into a
+`node:24-alpine` runtime stage without baking in `.env` files. The site image
+also carries the brand token stylesheet imported by `globals.css`; the bot and
+API images build `shared` and `database` first. The API runtime runs as the
+unprivileged `node` user, listens on a fixed container port `3001` and has no host
+port publication: nginx is its only public entry point and proxies `/api/` to it.
+The site no longer needs a generated Prisma client, so it builds only itself and
+restores Turbopack's hashed externals after `pnpm deploy`.
 
 Earlier blockers were fixed: both application Dockerfiles now copy the workspace
 sources, nginx defines `$connection_upgrade` in an active `map`, and the bot has no
-healthcheck because it exposes no HTTP server. HTTPS is still disabled, so
-port 443 has no listener and the mounted `ssl/` files are not read yet. See
+healthcheck because it exposes no HTTP server. HTTPS is now enabled on port 443
+with the mounted `ssl/` pair, while port 80 only redirects to it. See
 [Development workflow](./development.md#docker) for the full analysis and stack
 commands, and [Deployment and operations](./deployment.md) for the container details.
 
@@ -162,9 +164,10 @@ commands, and [Deployment and operations](./deployment.md) for the container det
 
 The distribution wizard, catalog, submissions, tickets, reviews, private testing,
 and the 72-hour download flow are described in the root README and the roadmap.
-None of them is implemented in application code today. Account registration and
-sign-in are implemented in `apps/site`; see [Internal API notes](./api_documentation.md).
-The only contract
+None of them is implemented in application code today. The only API implemented in
+`apps/site` is the health probe; see [Internal API notes](./api_documentation.md).
+The catalog model is one GitHub repository per bot and one branch per version;
+no code fetches those repositories or selects a version branch yet. The only contract
 that has been materialized for those future features is the `veyra.json` manifest:
 its [specification](./specifications/bot-metadata.md) and
 [JSON Schema](../schemas/bot-metadata.schema.json). There is no submission or

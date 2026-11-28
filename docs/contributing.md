@@ -10,7 +10,7 @@ the CI workflow; those root files remain authoritative for the contribution poli
 | Path | Where it happens | Rule |
 | --- | --- | --- |
 | Core applications and documentation | Fork, branch, pull request | Pull requests are the preferred way to change the bot, site, shared packages, database layer, tests and docs |
-| Bot catalog | Website submission flow | Never add a catalog bot through a pull request; see [Adding Your Bot to the Veyra Catalog](./ADDING_BOTS.md) |
+| Bot catalog | Website submission flow, one GitHub repository per bot and one branch per version | Never add a catalog bot through a pull request; see [Adding Your Bot to the Veyra Catalog](./ADDING_BOTS.md) |
 
 For large features or architectural changes, open an issue before starting work.
 Use a descriptive branch name such as `fix/login-validation` or `feat/bot-settings`.
@@ -19,7 +19,8 @@ intentionally alters it, add or update tests for changed behavior, and update th
 affected documentation. Do not commit credentials, generated build output or local
 configuration files.
 
-Every catalog bot repository must contain a `veyra.json` manifest at its root,
+Every catalog bot lives in its own GitHub repository, with one branch per
+version. The root of each version branch must contain a `veyra.json` manifest,
 defined by the [Veyra Bot Metadata Specification](./specifications/bot-metadata.md)
 and the [JSON Schema](../schemas/bot-metadata.schema.json), alongside the files
 required by the [Veyra Bot Standard](./bot-standard/VBS-SPECIFICATION.md).
@@ -53,6 +54,9 @@ a public issue.
 - Environment variables are documented with placeholders only. Never commit real
   tokens, client secrets, connection strings or private keys; see
   [Configuration](./configuration.md).
+- Versioned changes need a changeset (`pnpm changeset`) with exact package names
+  and a bump level; never bump `version` fields by hand. See
+  [Versioning and releases](./versioning-and-releases.md).
 
 ## Quality gates
 
@@ -75,6 +79,7 @@ pull requests. Details are in [Development workflow](./development.md).
 ## Design system and docs
 
 The design-system documents under [Brand identity](./brand-identity/README.md) are
-target-state specifications; only the authentication screens currently consume the
-`--vy-*` token stylesheet. Update the JSON token files and `tokens.css` together,
-and keep `docs/` prose in English with working relative links.
+target-state specifications; the site imports the `--vy-*` token stylesheet globally
+from `globals.css`, but no shipped component consumes its tokens after the
+authentication screens were removed. Update the JSON token files and `tokens.css`
+together, and keep `docs/` prose in English with working relative links.

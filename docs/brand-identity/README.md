@@ -15,7 +15,7 @@ Veyra is a free and open-source platform for discovering, distributing, configur
 
 This is the **single source of truth** for how Veyra looks and behaves: the website, dashboard, documentation and community platforms. It gives designers and frontend developers a shared set of tokens, component specifications and layout rules so every Veyra surface feels like one coherent, serious software product.
 
-These are target-state specifications, not a description of shipped screens. The implemented site currently consumes these tokens in the authentication screens (`apps/site/src/components/auth.module.css`); the dashboard, catalog and navigation surfaces described here are still to be built. The site loads Geist and Geist Mono through `next/font/google` in `apps/site/src/app/layout.tsx`, but has not mapped them to Tailwind's `font-sans` / `font-mono` utilities; `tokens.css` is imported from `apps/site/src/app/globals.css` rather than linked from HTML.
+These are target-state specifications, not a description of shipped screens. The implemented site imports `tokens.css` globally from `apps/site/src/app/globals.css`, but no shipped component consumes the `--vy-*` tokens: the authentication screens were removed and the only page is a placeholder (`apps/site/src/app/page.tsx`); the dashboard, catalog and navigation surfaces described here are still to be built. The site loads Geist and Geist Mono through `next/font/google` in `apps/site/src/app/layout.tsx`, but has not mapped them to Tailwind's `font-sans` / `font-mono` utilities; `tokens.css` is imported from `globals.css` rather than linked from HTML.
 
 ## 3. Brand identity and visual principles
 

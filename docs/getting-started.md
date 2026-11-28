@@ -7,7 +7,7 @@ focuses on commands that exist in the repository today. For the full workflow, s
 
 ## Prerequisites
 
-- Node.js 24 or newer (CI and both Dockerfiles use Node 24).
+- Node.js 24 or newer (CI and the four Node-based Dockerfiles use Node 24).
 - pnpm 12.23.0, pinned in the root `package.json` `devEngines` field. Use pnpm only.
 - Git, needed by Husky to install the repository hooks.
 - A Discord application with a bot token for running the official bot. The
@@ -23,10 +23,10 @@ pnpm install
 ```
 
 `pnpm install` runs the workspace `prepare` scripts: Husky installs the Git hooks,
-`shared` compiles to `shared/dist`, and `database` runs `prisma generate` followed by
-`tsc`. The bot resolves `shared` through that gitignored `dist` directory, so keep it
-present. If you delete it, rebuild with `pnpm --filter shared build` or
-`pnpm -r build`.
+`packages/shared` compiles to its gitignored `dist`, and `packages/database` runs
+`prisma generate` followed by `tsc`. The bot resolves `shared` through that `dist`
+directory, so keep it present. If you delete it, rebuild with
+`pnpm --filter shared build` or `pnpm -r build`.
 
 ## Configure credentials
 
@@ -53,11 +53,12 @@ services are used. See [Deployment and operations](./deployment.md#compose-stack
 pnpm -r build
 ```
 
-This builds `shared`, `database`, the bot, and the site in dependency order. The bot
-build uses `tsc`; the site uses `next build`. `database` builds with
-`tsconfig.build.json`, which emits a flat `dist/` matching its declared entry points,
-and clears stale output first. A fresh `pnpm install` has already run the same builds,
-so rebuilding is only necessary after changing sources or removing build output.
+This builds `shared`, `database`, `api`, the bot, and the site in dependency order.
+The bot builds with `tsc`, `api` with `nest build`, and the site with `next build`.
+`database` builds with `tsconfig.build.json`, which emits a flat `dist/` matching its
+declared entry points, and clears stale output first. A fresh `pnpm install` builds
+only `shared` and `database` through their `prepare` scripts; build `api`, the bot
+and the site with `pnpm -r build` before starting them.
 
 ## Run
 
@@ -67,19 +68,23 @@ so rebuilding is only necessary after changing sources or removing build output.
 | Compiled bot (requires a build) | `pnpm --filter discord-bot start` |
 | Website in development mode | `pnpm --filter site dev` |
 | Production website (requires a build) | `pnpm --filter site start` |
+| API in development mode | `pnpm --filter api start:dev` |
+| Production API (requires a build) | `pnpm --filter api start:prod` |
 
 The package name is `discord-bot` but the folder is `apps/discordBot`. The bot's
 `start` script runs `node dist/main.js`. On startup it logs in, auto-loads any
 interaction modules found under `src/commands`, `src/events`, and
-`src/handlers/{buttons,menus,modals}`, and logs a `Total loaded` summary. Those
-directories do not exist in a fresh clone, so a warning for each missing path is
-expected; see [Modules and API reference](./modules.md).
+`src/handlers/{buttons,menus,modals}`, and logs a `Total loaded` summary. Only
+`src/commands` and `src/handlers/{buttons,menus,modals}` are absent in a fresh
+clone; `src/events` already contains `interactionCreate.ts`, so only the four
+missing paths produce a warning; see [Modules and API reference](./modules.md).
 
-The website serves a placeholder landing page at `/` with a Sign In button, a JSON
-health response at `/api/health`, and account screens at `/register` and `/signin`
-backed by `/api/auth/register` and the NextAuth catch-all route. OAuth providers
-need the credentials listed in [Configuration](./configuration.md); the catalog and
-distribution features described in the root README are not implemented yet.
+The API serves `GET /` on its configured port (`3001` in Compose) and is reached
+publicly through nginx at `/api/`; see [Internal API notes](./api_documentation.md).
+
+The website serves a placeholder landing page at `/` and a JSON health response at
+`/api/health`, which is its only API. The catalog, account and distribution
+features described in the root README are not implemented yet.
 
 ## Check the installation
 
@@ -89,9 +94,12 @@ pnpm run typecheck
 pnpm run test
 ```
 
-`typecheck` covers the bot, `shared`, the root-level `tests/` directory, and `apps/site`
-(the `database` package is compiled by its own build); lint covers the whole repository.
-All three commands pass on a fresh checkout. The `!important` declarations in
+`typecheck` covers the bot, `apps/api`, `packages/shared`, `packages/database`, the
+root-level `tests/` directory and `apps/site`; lint covers the whole repository.
+Lint and the tests pass on a fresh checkout. `typecheck` currently fails in
+`packages/database`: `src/types/bots.ts` and `src/repository/bots.ts` still pick
+`version`/`filePath`/`changelog`, which migration `20261128120000` removed in
+favour of `BotVersion.repositoryUrl`. The `!important` declarations in
 `docs/brand-identity/tokens/tokens.css` are intentional and exempted by the ESLint
 configuration. See [Testing](./testing.md) for the test inventory and coverage caveats.
 

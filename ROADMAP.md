@@ -28,18 +28,19 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 ### Completed
 
 - **Foundations (Phase 0):** stack decisions, pnpm monorepo and conventions, CI (lint, typecheck, build, test), Apache-2.0 license, community policies, VBS and the `veyra.json` JSON Schema, brand identity and roles (`package.json`, `.github/workflows/ci.yml`, `schemas/bot-metadata.schema.json`, `docs/bot-standard/`).
-- **Data model (Phase 0):** users, auth/OAuth adapter tables, categories, bots, reviews, tickets, warnings and requests, plus independent `BotVersion` history and per-user `Distribution` records with expiry; six migrations, the last one additive (`database/prisma/`, `docs/data-model.md`).
-- **Accounts (Phase 1):** registration (`POST /api/auth/register`, `/register`) and sign-in (`/signin`) with email/password plus GitHub, Google and Discord OAuth, JWT sessions, a working `/signout` page, `/account` settings to review and unlink providers, and Argon2id hashing (`apps/site/src/`).
-- **Data layer:** Prisma 7 package with PostgreSQL adapter and lazy `prisma` barrel (`database/prisma/`, `database/src/`).
+- **Data model (Phase 0):** users, auth/OAuth adapter tables, categories, bots, reviews, tickets, warnings and requests, plus independent `BotVersion` history and optional-user `Distribution` records with expiry; seven migrations, the last one destructive (drops `Bot.filePath`/`version` and `BotVersion.filePath`/`changelog`, adds `BotVersion.repositoryUrl`) (`packages/database/prisma/`, `docs/data-model.md`).
+- **Data layer:** Prisma 7 package with PostgreSQL adapter, lazy `prisma` barrel and typed repositories (`packages/database/prisma/`, `packages/database/src/`). No application imports it today.
 - **Official Discord bot (Phase 3, setup):** env validation, recursive interaction loader, REST registration of loaded slash commands and an `interactionCreate` dispatcher that routes commands, buttons, menus and modals (`apps/discordBot/src/`, `docs/architecture.md`).
-- **Quality and deployment:** 42 root-level Vitest files covering bot, site, database, shared and schema; multi-stage Docker images and the Compose/nginx stack (`tests/`, `apps/*/Dockerfile`, `docker-compose.yaml`).
-- **Tooling:** the auth feature, migrations, documentation and tests are committed on `main`; CI now pins pnpm 12.23.0 like `devEngines` and both Dockerfiles (`.github/workflows/ci.yml`, `package.json`).
+- **Quality and deployment:** 38 root-level Vitest files covering api, bot, site, database, shared, nginx and schema; multi-stage Docker images and the Compose/nginx stack (`tests/`, `apps/*/Dockerfile`, `docker-compose.yaml`).
+- **Tooling:** CI pins pnpm 12.23.0 like `devEngines` and the application Dockerfiles (`.github/workflows/ci.yml`, `package.json`).
 - **Documentation:** `docs/` guides and `docs/api_documentation.md` as the canonical internal API reference; no Swagger/OpenAPI spec exists in the repository.
 
 ### In Progress
 
 - **Deploy the official Discord bot (Phase 3):** the code is complete, but publishing it to Discord needs real `DISCORD_TOKEN`/`DISCORD_CLIENT_ID` credentials and an externally consequential deployment, which is not performed in this environment (`apps/discordBot/src/main.ts`).
-- **End-to-end OAuth verification (Phase 1):** the callback and linking paths are covered by integration-style tests, but a real provider round trip still needs registered callback URLs and live GitHub/Google/Discord credentials (`tests/apps/site/discord-login-flow.test.ts`, `docs/api_documentation.md`).
+### Removed
+
+- **Accounts (Phase 1):** registration, sign-in, sign-out and linked-provider settings were removed on 2026-11-28 together with all site APIs except `GET /api/health`; the separate NestJS service in `apps/api` is unaffected. The data-layer models and typed repositories remain for a future implementation; see [Internal API notes](./docs/api_documentation.md).
 
 ---
 
@@ -47,12 +48,12 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 
 **Goal:** define the technical and product foundations before writing application code.
 
-- [x] Choose the stack (frontend, bot, and database decided; backend, package storage, and hosting remain TBD)
+- [x] Choose the stack (frontend, bot, backend and database decided; package storage and hosting remain TBD)
 - [x] Create repository, monorepo structure and code conventions
 - [x] Set up CI (lint, typecheck, test, build)
 - [x] Define the project license
 - [x] Write `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`
-- [x] Design the data model: users (with auth/OAuth adapter tables), bots with independent `BotVersion` history, categories, reviews, tickets, warnings, bot-add and authorization requests, plus per-user `Distribution` records with 72h expiry; six migrations are present (`docs/data-model.md`)
+- [x] Design the data model: users (with auth/OAuth adapter tables), bots with independent `BotVersion` history, categories, reviews, tickets, warnings, bot-add and authorization requests, plus per-user `Distribution` records with 72h expiry; seven migrations are present (`docs/data-model.md`)
 - [x] Define the **Veyra bot standard**: `veyra.json`, `global_settings.json`, `.env.example`, README, license
 - [x] Define the catalog metadata format ([Veyra Bot Metadata Specification](./docs/specifications/bot-metadata.md), [JSON Schema](./schemas/bot-metadata.schema.json))
 - [x] Create brand identity and design system (logo, colors, components)
@@ -69,16 +70,16 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 
 ### Authentication
 
-- [x] Registration
-- [x] Login with secure sessions
-- [x] Logout and session management (JWT lifecycle via NextAuth, `/signout` page and a button calling `signOut()`)
+- [ ] Registration (removed with the account APIs; to be reimplemented)
+- [ ] Login with secure sessions (removed)
+- [ ] Logout and session management (removed with the `/signout` page)
 - [ ] Password recovery
 - [ ] Rate limiting on login and registration
-- [x] Secure password hashing
-- [x] (Optional) Discord login and Discord account linking
-- [x] GitHub and Google OAuth sign-in alongside Discord (`apps/site/src/lib/authConfig.ts`)
-- [x] Registration API and `/register` page with client-side validation (`apps/site/src/app/api/auth/register/route.ts`)
-- [~] Verify OAuth end to end against live GitHub/Google/Discord providers (blocked: real provider credentials and registered callback URLs are not available here; the callback flow is covered by `tests/apps/site/discord-login-flow.test.ts`)
+- [ ] Secure password hashing (helpers retained in `packages/database/src/hash.ts`, no endpoint uses them)
+- [ ] Discord login and Discord account linking (removed)
+- [ ] GitHub and Google OAuth sign-in alongside Discord (removed)
+- [ ] Registration API and `/register` page with client-side validation (removed)
+- [ ] Verify OAuth end to end against live GitHub/Google/Discord providers (blocked: no OAuth API exists anymore)
 
 ### User dashboard (basic)
 
@@ -111,7 +112,7 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 
 ### Distribution Service
 
-- [ ] Copy the original repository into an isolated workspace (the original stays unchanged)
+- [ ] Retrieve the selected version branch of the bot's own repository into an isolated workspace (the original repository and its branches stay unchanged)
 - [ ] Automatic update of `global_settings.json`
 - [ ] `.env` generation with user values
 - [ ] Apply **Veyra branding** (activity `Taken by Veyra`, description with the attribution block defined by the Veyra Bot Standard)
@@ -242,7 +243,7 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 ### Request
 
 - [ ] Form from the dashboard: name, description, category
-- [ ] Public GitHub repository **or** file upload
+- [ ] Public GitHub repository dedicated to one bot, with one branch per version (an initial file upload may be supported for review)
 - [ ] Contributor data: Discord name, GitHub profile, portfolio (optional)
 - [ ] Automatic check of minimum requirements (public repo, license, README, `.env.example`, `veyra.json`)
 - [ ] Validate `veyra.json` against the [official JSON Schema](./schemas/bot-metadata.schema.json) and run the semantic checks (duplicate variable names, SPDX identifiers, license policy, credentials)
@@ -266,9 +267,9 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
   - [ ] Manual code review
   - [ ] Compatibility check with the Veyra standard (`veyra.json`, `global_settings.json`, `.env.example`)
   - [ ] Catalog metadata extraction from the validated `veyra.json`
-- [ ] Integration into the catalog with independent versions
+- [ ] Integration into the catalog with independent versions, each published on its own branch of the bot's repository
 - [ ] Contributor credit on the bot page
-- [ ] Update handling: new versions proposed by the contributor
+- [ ] Update handling: a new version is proposed by the contributor on a new branch of the same repository
 
 **Done when:** a contributor submits a bot, staff approves it and the bot appears in the catalog.
 

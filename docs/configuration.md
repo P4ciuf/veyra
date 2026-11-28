@@ -8,14 +8,12 @@ private configuration values.
 
 | Requirement | Source |
 | --- | --- |
-| Node.js 24 | CI workflow and both Dockerfiles use `node:24`; README documents 24+ |
-| pnpm 12.23.0 | `devEngines.packageManager` in the root `package.json` and the global install in both Dockerfiles |
+| Node.js 24 | CI workflow and the application Dockerfiles use `node:24-alpine`; README documents 24+ |
+| pnpm 12.23.0 | `devEngines.packageManager` in the root `package.json` and `corepack prepare` in all three application Dockerfiles |
 
 Use pnpm only; npm and yarn are not supported by the workspace configuration. The
 `devEngines` entry uses `onFail: download`, so a mismatched local pnpm is replaced
-automatically. The CI workflow currently pins pnpm 12.18.0, so CI installs a
-different version from the repository pin and the Docker images; that mismatch
-should be resolved in CI.
+automatically. The CI workflow pins the same pnpm 12.23.0 version.
 
 ## Environment variables
 
@@ -28,35 +26,22 @@ bots, not for this repository's official bot.
 | Variable | Consumer | Required | Purpose |
 | --- | --- | --- | --- |
 | `DISCORD_TOKEN` | `apps/discordBot/src/config/env.ts`; Compose passes it to the bot container | Yes, for the bot | Discord bot token used by `dsClient.login()`. The process exits with status 1 when it is missing. |
-| `DISCORD_CLIENT_ID` | `apps/discordBot/src/config/env.ts`; `apps/site/src/lib/authConfig.ts` via `process.env`; Compose passes it to both containers | Yes, for the bot and Discord OAuth | Discord application id: checked for presence by the bot (no command registration consumes it there) and passed as the Discord OAuth client id by the site. |
-| `NODE_ENV` | `apps/discordBot/src/config/env.ts` and `shared/src/utils/logger.ts`; Compose passes it to `site` and `discord-bot` | No | Defaults to `production`. Set to `development` to enable `debug` logging. Captured when the logger module is imported. |
-| `DATABASE_CONNECTION_STRING` | `database/src/env.ts`, `database/prisma.config.ts`; Compose passes it to the `site` service | Yes, for database work and the `site` service | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The site image build sets no value: the lazy client defers configuration until the first database call, and Compose injects the real value at runtime. |
-| `DISCORD_CLIENT_SECRET` | `apps/site/src/lib/authConfig.ts` via `process.env`; Compose passes it to `site` | Yes, for Discord OAuth | Discord OAuth client secret. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `apps/site/src/lib/authConfig.ts` via `process.env`; Compose passes them to `site` | Yes, for GitHub OAuth | GitHub OAuth application credentials. No aliases are needed. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `apps/site/src/lib/authConfig.ts` via `process.env`; Compose passes them to `site` | Yes, for Google OAuth | Google OAuth credentials. |
-| `NEXTAUTH_URL` | `apps/site/src/lib/authConfig.ts` via `process.env`; NextAuth; Compose passes it to `site` | Yes, for OAuth | Public base URL used to build callback URLs; its protocol also decides whether cookies are `Secure` (HTTP means non-`Secure` cookies). |
-| `NEXTAUTH_SECRET` | `apps/site/src/lib/authConfig.ts` via `process.env`; NextAuth; Compose passes it to `site` | Yes, for auth routes | Secret used to sign session tokens. Compose passes an empty value by default, so `/api/auth/*` fails until a random value is supplied in the root `.env`. |
+| `DISCORD_CLIENT_ID` | `apps/discordBot/src/config/env.ts` via `process.env`; Compose passes it to the bot container | Yes, for the bot | Discord application id, checked for presence by the bot (no command registration consumes it there). |
+| `NODE_ENV` | `apps/discordBot/src/config/env.ts`, `packages/shared/src/utils/logger.ts` and the API's `validateEnvironment`; Compose passes it to `api`, `site` and `discord-bot` | No | Defaults to `production`. The API accepts only `development`, `production` or `test`. Set to `development` to enable `debug` logging in the bot. |
+| `DATABASE_CONNECTION_STRING` | `packages/database/src/env.ts` and `packages/database/prisma.config.ts`; Compose passes it to `api` and `migrate` | Yes, for Compose and database work | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The API validates it when present but does not query the database yet; the site does not receive it. |
+| `HOST` | API `validateEnvironment` via `ConfigService` | No | Interface the API binds to, default `0.0.0.0`; Compose sets it explicitly for container access. |
+| `PORT` | API `validateEnvironment` via `ConfigService` | No | TCP port the API listens on, default `3000`; Compose fixes it to `3001` for the nginx upstream. |
+| `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Observe ingestion credentials. Without them the agent reports that it is unconnected and sends no telemetry. |
+| `OBSERVE_SERVICE_ID` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Service name reported to Observe, default `api`. |
 | `POSTGRES_USER` | `docker-compose.yaml` (`db` service and healthcheck) | No | Defaults to `root`. |
 | `POSTGRES_PASSWORD` | `docker-compose.yaml` (`db` service) | Yes, for Compose | Interpolated from the root `.env`; Compose fails when it is undefined. |
 | `POSTGRES_DB` | `docker-compose.yaml` (`db` service and healthcheck) | No | Defaults to `veyra-main`. |
-| `SITE_API_URL` | `docker-compose.yaml` (`discord-bot` service) | No | Set to `http://site:3000`, but no application code reads it. |
 
-### OAuth callback URLs to register
-
-NextAuth derives the callback from `NEXTAUTH_URL`; the app never reads a
-per-provider callback setting from the environment. Register these exact URLs:
-
-| Provider | Where to register | Redirect / callback URL |
-| --- | --- | --- |
-| GitHub | OAuth App settings → Authorization callback URL | `<NEXTAUTH_URL>/api/auth/callback/github` |
-| Google | Cloud console → Credentials → OAuth client → Authorized redirect URIs | `<NEXTAUTH_URL>/api/auth/callback/google` |
-| Discord | Developer portal → OAuth2 → Redirects | `<NEXTAUTH_URL>/api/auth/callback/discord` |
-
-The requested scopes are limited to identity and email: `read:user user:email`
-(GitHub), `openid email profile` (Google) and `identify email` (Discord).
-For a local HTTP run set `NEXTAUTH_URL=http://localhost:3000`; cookies are then
-not marked `Secure`. Missing or invalid client credentials redirect the user to
-`/signin?error=Configuration` instead of crashing the route.
+The site routes that consumed OAuth and `NEXTAUTH_*` variables were removed, but
+`.env.example` still lists `DISCORD_CLIENT_SECRET`, the GitHub/Google client ids
+and secrets, and `NEXTAUTH_URL`/`NEXTAUTH_SECRET`; no current code reads them, so
+no callback URL needs to be registered. The health endpoint reads no environment
+variable.
 
 A `.env` file based on the template looks like this (placeholders only):
 
@@ -67,13 +52,9 @@ POSTGRES_PASSWORD=<PASSWORD>
 POSTGRES_DB=<DATABASE>
 DISCORD_TOKEN=<DISCORD_BOT_TOKEN>
 DISCORD_CLIENT_ID=<DISCORD_APPLICATION_ID>
-DISCORD_CLIENT_SECRET=<DISCORD_OAUTH_SECRET>
-GITHUB_CLIENT_ID=<GITHUB_OAUTH_CLIENT_ID>
-GITHUB_CLIENT_SECRET=<GITHUB_OAUTH_SECRET>
-GOOGLE_CLIENT_ID=<GOOGLE_OAUTH_CLIENT_ID>
-GOOGLE_CLIENT_SECRET=<GOOGLE_OAUTH_SECRET>
-NEXTAUTH_URL=<PUBLIC_SITE_URL>
-NEXTAUTH_SECRET=<RANDOM_SESSION_SECRET>
+OBSERVE_APP_KEY=<OBSERVE_KEY>
+OBSERVE_APP_SECRET=<OBSERVE_SECRET>
+OBSERVE_SERVICE_ID=api
 NODE_ENV=
 ```
 
@@ -84,31 +65,48 @@ There are three distinct loading paths; they are not interchangeable:
 | Context | Call | File loaded |
 | --- | --- | --- |
 | Bot runtime | `dotenv.config()` in `apps/discordBot/src/config/env.ts` | `.env` in the process working directory — `apps/discordBot` when started with `pnpm --filter discord-bot` |
-| Application runtime with the database package | `dotenv.config()` in `database/src/env.ts` | `.env` in the host process's working directory, not `database/.env` |
-| Prisma CLI | `dotenv.config({ path: ".env" })` in `database/prisma.config.ts` | `database/.env`, because the package scripts run from `database/` |
+| Application runtime with the database package | `process.env` snapshot in `packages/database/src/env.ts` | Host environment supplied by the caller; no file is read |
+| Prisma CLI | `process.env` in `packages/database/prisma.config.ts` | Host environment; no package-local `.env` is read |
 
 `dotenv` does not read `.env.local` or `.env.production` in any of these paths. Each
 `ENV` object is a snapshot taken at first import; later changes to `process.env` do
 not update it.
 
+### API configuration
+
+The API uses a fourth path: `ConfigModule.forRoot({ isGlobal: true, validate })`
+calls `validateEnvironment` from `apps/api/src/config/environment.ts`. It reads an
+optional `.env` from the process working directory (none is baked into the image),
+validates only the variables the API owns and exposes the normalized result through
+`ConfigService`. `NODE_ENV` must be `development`, `production` or `test`; `PORT`
+must be an integer from 1 to 65535; `HOST` must be a non-empty string. All invalid
+values are reported in one startup error. Blank optional credentials become
+`undefined`, so the Observe agent stays unconnected instead of receiving empty
+secrets. Other `process.env` values remain accessible through Nest's merged config.
+
+`main.ts` reads `PORT` and `HOST` from `ConfigService` and passes both to
+`app.listen()`, which makes the container bind `0.0.0.0` by default.
+`app.module.ts` configures Observe with `forRootAsync` and `ConfigService` instead
+of reading `process.env` while the module is defined.
+
 ## Database variables in detail
 
-`database/prisma/schema.prisma` intentionally declares no datasource `url`. Prisma 7
-reads it from `prisma.config.ts`, which sets `datasource.url` from
-`DATABASE_CONNECTION_STRING`. At first use, `database/src/setup.ts` validates the
-same variable and throws `DATABASE_URL not found in environment variables` when it
-is missing or empty. That message is historical; the variable actually read is
-`DATABASE_CONNECTION_STRING`. The live `process.env` value wins over the
-`ENV` snapshot, which can be captured at build time.
+`packages/database/prisma/schema.prisma` intentionally declares no datasource
+`url`. Prisma 7 reads it from `prisma.config.ts`, which sets `datasource.url` from
+`DATABASE_CONNECTION_STRING`. At first use, `packages/database/src/setup.ts`
+validates the same variable and throws `DATABASE_URL not found in environment
+variables` when it is missing or empty. That message is historical; the variable
+actually read is `DATABASE_CONNECTION_STRING`. The live `process.env` value wins
+over the `ENV` snapshot, which can be captured at build time.
 
-The `database` barrel (`database/src/index.ts`) re-exports the `prisma` singleton
-from `src/setup.ts`. Both the barrel and the site's NextAuth route can therefore be
-imported without a connection string: the singleton is a proxy that constructs the
-client only when a property is read at runtime.
+The `database` barrel (`packages/database/src/index.ts`) re-exports the `prisma`
+singleton from `src/setup.ts`. Importing the barrel without a connection string is
+safe: the singleton is a proxy that constructs the client only when a property is
+read at runtime.
 
 ## Workspace and package configuration
 
-`pnpm-workspace.yaml` includes `apps/*`, `shared`, and `database`, sets
+`pnpm-workspace.yaml` includes `apps/*` and `packages/*`, sets
 `injectWorkspacePackages: true`, allows build scripts for `@prisma/engines`, `argon2`,
 `esbuild`, and `prisma`, and declares two security overrides: `effect@3.22.1` (Prisma's transitive
 pin is affected by GHSA-7589-6fvf-x4pw) and `minimatch@11.0.1` (GHSA-g3hv-75wg-m249 in
@@ -117,11 +115,12 @@ file; the older `pnpm.overrides` field in `package.json` is ignored by pnpm 12.
 
 | File | Effect |
 | --- | --- |
-| `package.json` (root) | Workspace scripts: `lint`, `format`, `typecheck`, `test`, `test:watch`, `test:coverage`, `docker:*`, and `clear:*`; `prepare` installs Husky hooks |
+| `package.json` (root) | Workspace scripts: `lint`, `format`, `typecheck` (including `apps/api`), `test`, `test:watch`, `test:coverage`, `docker:*`, and `clear:*`; `prepare` installs Husky hooks |
+| `apps/api/package.json` | `build` (`nest build`), `start`, `start:dev`, `start:prod` (`node dist/main.js`); declares `@nestjs/config`, `shared` and `database` |
 | `apps/discordBot/package.json` | `dev` (tsx watch), `start` (`node dist/main.js`), `build` (tsc), `docker:build`, `docker:start`; declares `shared` and `database` as workspace dependencies |
-| `apps/site/package.json` | `dev`, `build`, `start` (Next.js); declares `next-auth`, `@auth/prisma-adapter`, `argon2` and the `database`/`shared` workspace packages |
-| `shared/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, `build`, `prepack`, `prepare: pnpm run build` |
-| `database/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, Prisma scripts (`generate`, `push`, `migrate`, `studio`, `format`, `prebuild`), `build` (clears `dist`, then `tsc -p tsconfig.build.json`), `prepack`, `prepare: pnpm run build` |
+| `apps/site/package.json` | `dev`, `build`, `start` (Next.js); declares only `next`, `react` and `react-dom` |
+| `packages/shared/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, `build`, `prepack`, `prepare: pnpm run build` |
+| `packages/database/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, Prisma scripts (`generate`, `push`, `migrate`, `studio`, `format`, `prebuild`), `build` (clears `dist`, then `tsc -p tsconfig.build.json`), `prepack`, `prepare: pnpm run build` |
 
 ## TypeScript configuration
 
@@ -130,10 +129,12 @@ and `noFallthroughCasesInSwitch`. Each package overrides module settings:
 
 | Config | Module / resolution | Notable options |
 | --- | --- | --- |
+| `apps/api/tsconfig.json` | `nodenext` / `nodenext` | Emits to `dist`, decorators and decorator metadata enabled, `strictPropertyInitialization: false` for Nest injection |
+| `apps/api/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src"]`, excludes specs and `dist` |
 | `apps/discordBot/tsconfig.json` | `nodenext` / `nodenext` | Emits to `dist`, `rootDir: src`, incremental |
-| `shared/tsconfig.json` | `nodenext` / `nodenext` | Emits declarations to `dist`, incremental |
-| `database/tsconfig.json` | `nodenext` / `nodenext` | Declarations, `outDir: dist`, includes `src/` and `prisma.config.ts` (editor/CLI use) |
-| `database/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src/"]`; the `build` script uses it to emit a flat `dist/` |
+| `packages/shared/tsconfig.json` | `nodenext` / `nodenext` | Emits declarations to `dist`, incremental |
+| `packages/database/tsconfig.json` | `nodenext` / `nodenext` | Declarations, `outDir: dist`, includes `src/` and `prisma.config.ts` (editor/CLI use) |
+| `packages/database/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src/"]`; the `build` script uses it to emit a flat `dist/` |
 | `apps/site/tsconfig.json` | `esnext` / `bundler` | `noEmit`, `jsx: react-jsx`, `@/*` path alias to `./src/*` |
 | `tests/tsconfig.json` | `esnext` / `bundler` | `noEmit`, `jsx: react-jsx`, DOM lib, `allowImportingTsExtensions`, type aliases for test-only dependencies |
 
@@ -164,16 +165,21 @@ typescript-eslint supports its API.
 | File | Purpose |
 | --- | --- |
 | `.github/workflows/ci.yml` | On pushes to `main` and pull requests: install with `--frozen-lockfile`, then lint, typecheck, `pnpm -r build`, and test; 10-minute timeout, read-only permissions, concurrency cancellation |
+| `.github/workflows/release.yml` | On pushes to `main`: `changesets/action@v1` opens a version pull request with `pnpm run version` when changesets exist; no publish script, so it never publishes or tags; uses the built-in `GITHUB_TOKEN`, no npm token |
+| `.changeset/config.json` | Changesets versioning: `main` base branch, independent versions, private packages versioned and tagged, GitHub changelog generator |
 | `.husky/pre-commit` | Runs `pnpm exec lint-staged` |
 | `.husky/pre-push` | Runs `pnpm run typecheck` and `pnpm run test` |
 | `lint-staged` in root `package.json` | ESLint + Prettier for JS/TS; Prettier for JSON/JSONC/CSS staged files |
 
 ## Container configuration
 
-`docker-compose.yaml` interpolates the root `.env` into the `db`, `site`, and
-`discord-bot` services, mounts `./ssl` read-only into `nginx`, and attaches all
-services to the `veyra-net` network. `nginx/Dockerfile` copies `nginx/nginx.conf`
-into the image. The application Dockerfiles are documented in
+`docker-compose.yaml` interpolates the root `.env` into the `api`, `db`, `migrate`
+and `discord-bot` services, mounts `./ssl` read-only into `nginx`, and attaches all
+services to the `veyra-net` network. It publishes only ports `80` and `443` of
+`nginx` on the host: port 80 redirects to HTTPS, and port 443 serves both `/` (site)
+and `/api/` (API). The API container listens on a fixed internal port `3001` and is
+not published directly. `nginx/Dockerfile` copies `nginx/nginx.conf` into the image.
+The application Dockerfiles are documented in
 [Deployment and operations](./deployment.md).
 
 ## Related documents

@@ -6,8 +6,8 @@ everyone.
 
 Veyra has two main areas of contribution:
 
-- **Core applications:** the official Discord bot and the Veyra
-  website.
+- **Core applications:** the official Discord bot, the NestJS API (`apps/api`)
+  and the Veyra website.
 - **Bot catalog:** community-created Discord bots distributed through
   Veyra.
 
@@ -61,6 +61,10 @@ Before opening a Pull Request, make sure that:
 - New or changed behavior is covered by appropriate tests where
   practical.
 - Documentation is updated when necessary.
+- Changes that affect versioned code (`veyra`, `api`, `discord-bot`, `site`,
+  `shared`, `database`) include a changeset file under `.changeset/`; create one
+  with `pnpm changeset`. See
+  [Versioning and releases](docs/versioning-and-releases.md).
 - No credentials, API keys, bot tokens, private keys, or other secrets
   are included.
 - Generated files and local configuration files are not committed
@@ -81,8 +85,9 @@ Read the dedicated guide:
 
 **[How to Add Your Bot to the Veyra Catalog](docs/ADDING_BOTS.md)**
 
-Every bot repository must include a `veyra.json` manifest at its root. The
-manifest is defined by the [Veyra Bot Metadata
+Each catalog bot lives in its own GitHub repository, with one branch per
+version. Every version branch must include a `veyra.json` manifest at its
+root. The manifest is defined by the [Veyra Bot Metadata
 Specification](docs/specifications/bot-metadata.md) and validated against the
 [official JSON Schema](schemas/bot-metadata.schema.json). It complements the
 [Veyra Bot Standard](docs/bot-standard/VBS-SPECIFICATION.md).
@@ -104,7 +109,7 @@ For issues affecting the core applications, use the repository's issue
 tracker when available. Include:
 
 - A clear and descriptive title.
-- The application affected (Discord bot or website).
+- The application affected (Discord bot, API or website).
 - Steps to reproduce the issue.
 - Expected and actual behavior.
 - Relevant error messages or screenshots, after removing any private

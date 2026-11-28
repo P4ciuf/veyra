@@ -1,7 +1,8 @@
 # Adding Your Bot to the Veyra Catalog
 
 This guide explains how to submit your own open-source Discord bot to
-the Veyra catalog.
+the Veyra catalog. Each bot has its own GitHub repository, and each
+version of a bot has its own branch in that repository.
 
 **Bot catalog submissions are handled through the official Veyra
 website. They are not submitted through GitHub Pull Requests.**
@@ -20,10 +21,12 @@ Website: [Veyra](https://veyra.example)
 Before submitting, make sure your project meets these requirements:
 
 -   It is an open-source Discord bot.
--   Its source code is available for review.
+-   Its source code is available for review in its own public GitHub
+    repository; one repository contains one bot only.
 -   You own the project or have permission to submit and distribute it.
--   It includes a valid `veyra.json` manifest in the repository root, as
-    defined by the [Veyra Bot Metadata Specification](./specifications/bot-metadata.md).
+-   Each version you submit has its own branch in that repository, with a
+    valid `veyra.json` manifest at the branch root, as defined by the
+    [Veyra Bot Metadata Specification](./specifications/bot-metadata.md#2-file-location-and-naming).
 -   It complies with the [Veyra Bot Standard](./bot-standard/VBS-SPECIFICATION.md).
 -   Its license permits the type of redistribution and use intended by
     Veyra.
@@ -39,7 +42,8 @@ licenses are compatible with your distribution plans.
 
 ## 2. Prepare your project
 
-Before submitting, check that your repository is ready for review.
+Before submitting, check that the repository for this bot is ready for
+review on the version branch being submitted.
 
 Recommended preparation:
 
@@ -58,10 +62,10 @@ submission.** Use placeholders in examples.
 
 ### Create `veyra.json`
 
-Every submission must include a `veyra.json` manifest in the repository
-root. It is the machine-readable source of truth for the catalog entry:
-name, description, category, version, license, repository, runtime, and
-environment variables. Veyra validates it against the
+Every submission must include a `veyra.json` manifest in the root of
+the version branch being submitted. It is the machine-readable source of
+truth for the catalog entry: name, description, category, version, license,
+repository, runtime, and environment variables. Veyra validates it against the
 [official JSON Schema](../schemas/bot-metadata.schema.json); the complete
 rules and examples are in the
 [Veyra Bot Metadata Specification](./specifications/bot-metadata.md).
@@ -74,8 +78,14 @@ Keep the manifest consistent with the rest of the repository:
     documented in the README and `.env.example`.
 -   The `license` value must be a valid SPDX identifier or simple
     expression that matches the `LICENSE` file.
--   The `version` value must match the release you are submitting.
+-   The `version` value must match the release on the branch you are
+    submitting; a new release uses a new branch, not an edit to a
+    published one.
 -   Never put real credentials in the manifest or in a variable default.
+-   The repository URL goes in `repository`; the version is carried by
+    `version`, not by the URL. Branch names are not prescribed by the
+    metadata specification; see
+    [section 2.1](./specifications/bot-metadata.md#21-repository-and-version-branches).
 
 The
 [minimal valid manifest](./specifications/bot-metadata.md#111-minimal-valid-manifest)
@@ -94,9 +104,9 @@ actual behavior.
 4.  Start a new bot proposal.
 5.  Complete the requested information.
 
-The submission system is expected to read `veyra.json` from the repository
-and prefill the catalog fields. Confirm that the prefilled values match
-your intent.
+The submission system is expected to read `veyra.json` from the root of
+the submitted version branch and prefill the catalog fields. Confirm that
+the prefilled values match your intent.
 
 The proposal may ask for:
 
@@ -105,7 +115,7 @@ The proposal may ask for:
 | Bot name | The name from `veyra.json`; confirm it is the public catalog name |
 | Description | The description from `veyra.json` |
 | Category | One of the controlled categories in the [metadata specification](./specifications/bot-metadata.md#8-categories) |
-| Repository or source | A public HTTPS repository URL whose root contains `veyra.json`, or an initial source upload if the form supports it |
+| Repository or source | The public HTTPS URL of the repository dedicated to this bot; the root of the submitted version branch must contain `veyra.json`. An initial upload, if the form supports it, is supporting material and does not replace the repository |
 | Discord username | Your Discord username so the team can contact you |
 | GitHub profile | A link to your GitHub profile |
 | Portfolio | An optional link to your portfolio or other relevant work |
@@ -134,15 +144,18 @@ has been published.
 If your proposal is approved, follow the instructions shown on the
 website.
 
-You may be asked to provide the final bot source by:
+Publication uses the bot's own public GitHub repository. Follow the
+instructions shown on the website and supply:
 
--   Uploading the project files through the provided form; or
--   Supplying the public GitHub repository URL requested by the team.
+-   The public repository URL requested by the team; and
+-   The branch for each version being submitted.
 
-Submit the complete source required to build and run the bot. The
-repository root must contain `veyra.json`, and its `version` must match the
-release being submitted. Make sure the submitted version matches the
-documentation and does not contain secrets or unnecessary local files.
+Submit the complete source required to build and run the bot. The root of
+each version branch must contain `veyra.json`, and its `version` must match
+that release. A new release is published from a new branch in the same
+repository; previously published branches are not edited in place. Make
+sure each submitted version matches its documentation and contains no
+secrets or unnecessary local files.
 
 ## 6. Technical and security review
 
@@ -151,11 +164,12 @@ and security review.
 
 The review may check:
 
--   Whether the source is available and can be inspected.
--   Whether the bot can be installed and started using the supplied
-    instructions.
--   Whether `veyra.json` is present at the repository root, parses as
-    JSON, and validates against the
+-   Whether the bot has its own repository and the source on the
+    submitted version branch is available and can be inspected.
+-   Whether the bot can be installed and started from that branch using
+    the supplied instructions.
+-   Whether `veyra.json` is present at the root of each submitted version
+    branch, parses as JSON, and validates against the
     [official JSON Schema](../schemas/bot-metadata.schema.json).
 -   Whether the manifest passes the semantic checks: unique variable
     names, SPDX license identifiers, catalog license policy, and
@@ -179,24 +193,27 @@ may also adapt runtime settings in `global_settings.json`, such as the
 generated copy's name and description.
 
 If your bot requires environment variables, declare them in the
-`variables` array of `veyra.json` and list them in `.env.example` with safe
-placeholders. The planned distribution flow will build the dynamic
-configuration form from the manifest. Variables marked `secret` must be
-handled as sensitive values: not logged, not displayed and not stored in
-plaintext in the catalog. Do not hard-code credentials or include your
-personal tokens in the distributed source.
+`variables` array of `veyra.json` on each version branch and list them in
+`.env.example` with safe placeholders. The planned distribution flow will
+build the dynamic configuration form from the manifest. Variables marked
+`secret` must be handled as sensitive values: not logged, not displayed and
+not stored in plaintext in the catalog. Do not hard-code credentials or
+include your personal tokens in the distributed source.
 
-The original repository should remain unchanged by the distribution
-process. Note that the submission system and distribution form are not
-implemented yet (Phase 7 of the [ROADMAP](../ROADMAP.md)); they are
-described here as the contract contributors should prepare for.
+The planned distribution flow retrieves the selected version branch of
+your repository; the original repository and its branches must remain
+unchanged, since a customized copy is generated separately. Note that the
+submission system and distribution form are not implemented yet (Phase 7
+of the [ROADMAP](../ROADMAP.md)); they are described here as the contract
+contributors should prepare for.
 
 ## Submission checklist
 
 Before sending your proposal, verify the following:
 
 -   [ ] My bot is open-source and I have the right to submit it.
--   [ ] `veyra.json` is present in the repository root.
+-   [ ] My bot has its own public GitHub repository, dedicated to this bot only.
+-   [ ] Each submitted version has its own branch, and `veyra.json` at that branch's root declares the matching `version`.
 -   [ ] The manifest validates against the official JSON Schema.
 -   [ ] The manifest `variables` match the variables documented in the
     README and `.env.example`.

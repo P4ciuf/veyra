@@ -14,7 +14,7 @@ dynamic loader.
 | `pnpm run test:watch` | Runs Vitest in watch mode |
 | `pnpm run test:coverage` | Runs the suite once with the V8 coverage provider |
 
-The suite contains 32 test files and 188 tests, all passing. See the coverage caveats
+The suite contains 38 test files and 261 tests, all passing. See the coverage caveats
 below before interpreting per-file numbers.
 
 ## Test inventory
@@ -25,35 +25,44 @@ below before interpreting per-file numbers.
 | `tests/apps/discordBot/config/env.test.ts` | Mapping of `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, and `NODE_ENV`; `production` fallback; `undefined` fields (3 tests) |
 | `tests/apps/discordBot/core/loader.test.ts` | All loader branches: default/named/`default.default` unwrapping, validation of each interaction kind, cache-busting imports, counts, and missing directories (29 tests) |
 | `tests/apps/discordBot/core/client.test.ts` | `dsClient` is a Discord.js client with five gateway intents and four empty collections (3 tests) |
+| `tests/apps/discordBot/core/dispatcher.test.ts` | Command/button/menu/modal dispatch, predicate `customId` matching and no-op paths (10 tests) |
+| `tests/apps/discordBot/core/registerCommands.test.ts` | REST registration payload, logging and failure handling (4 tests) |
+| `tests/apps/discordBot/events/interactionCreate.test.ts` | The bridge event forwards interactions to the dispatcher (4 tests) |
 | `tests/apps/discordBot/core/shutdown.test.ts` | A successful destroy logs success; a destroy failure is logged without throwing (2 tests) |
 | `tests/shared/logger.test.ts` | Log directory creation, ANSI colours, timestamp format, JSON metadata, `debug` gating by `NODE_ENV`, and the rotating `app-<date>.log` file (7 tests) |
 | `tests/shared/index.test.ts` | Barrel exports the logger singleton with four level methods (2 tests) |
-| `tests/database/env.test.ts` | `ENV.databaseUrl` from `DATABASE_CONNECTION_STRING`, missing value, and `dotenv.config()` (3 tests) |
+| `tests/database/env.test.ts` | `ENV.databaseUrl` from `DATABASE_CONNECTION_STRING`, missing value, and import-time snapshot (3 tests) |
 | `tests/database/setup.test.ts` | Lazy client: no work at import, guard on first use (including empty strings), adapter/client construction, live-env precedence, method binding and `then` handling (7 tests) |
-| `tests/database/index.test.ts` | Barrel re-exports `Prisma`, `PrismaClient`, `PrismaPg` and the `prisma` singleton built by `setup.ts` by identity (4 tests) |
+| `tests/database/hash.test.ts` | Fixed Argon2id parameters for `createHash`, argument order for `verifyHash`, and error propagation (5 tests) |
+| `tests/database/bots-repository.test.ts` | Catalog-bot writes, relation connects, included reads, `getOrThrow`, list filters and deletes, with the lazy client mocked (15 tests) |
+| `tests/database/authorized-developer-repository.test.ts` | Authorization-request connects, safe user selection, `getOrThrow`, filters and staff updates (7 tests) |
+| `tests/database/auth-repository.test.ts` | Account/session/verification-token writes, compound keys, safe selects excluding credentials and tokens, list reads and deletes (13 tests) |
+| `tests/database/index.test.ts` | Barrel re-exports `Prisma`, `PrismaClient`, `PrismaPg`, the `prisma` singleton, the hash helpers and the repositories by identity (7 tests) |
 | `tests/database/package-entry.test.ts` | Publishable-package contract: `database` builds with `tsconfig.build.json` into a flat `dist`, declared entry points match, and neither `prepare` script reinstalls recursively (4 tests) |
-| `tests/database/prisma-config.test.ts` | `dotenv.config({ path: ".env" })`, schema/migration paths, and datasource URL resolution (4 tests) |
+| `tests/database/prisma-config.test.ts` | Schema/migration paths and datasource URL resolution from `process.env` (3 tests) |
+| `tests/database/distribution-model.test.ts` | Prisma `Distribution` model contract and expiry fields (5 tests) |
 | `tests/schemas/bot-metadata-schema.test.ts` | Ajv Draft 2020-12 validation: valid example, category enum, SemVer, HTTPS URL, `additionalProperties`, default restrictions, and variable naming (10 tests) |
+| `tests/apps/api/app-service.test.ts` | `AppService.getHello()` returns the liveness greeting; Nest decorators are mocked (1 test) |
+| `tests/apps/api/app-controller.test.ts` | `AppController.getHello()` delegates to the service without transforming the payload (2 tests) |
+| `tests/apps/api/app-module.test.ts` | Root module wires the controller/provider, global config validation and the Observe factory reading `ConfigService` (6 tests) |
+| `tests/apps/api/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures (3 tests) |
+| `tests/apps/api/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`/`PORT`/Observe values, blank optional credentials, invalid-value errors and port bounds for `validateEnvironment` (14 tests) |
+| `tests/database/distribution-repository.test.ts` | 72-hour expiry, relation connects, `getOrThrow` overloads and deletes (6 tests) |
+| `tests/database/user-repository.test.ts` | Password hashing on create/update, safe reads, password-change rules and email reset (11 tests) |
+| `tests/database/ticket-repository.test.ts` | Ticket/message writes, included reads, parent-ticket filter and error propagation (9 tests) |
+| `tests/database/reviews-repository.test.ts` | Review reads include the author; writes and deletes pin their locators (6 tests) |
+| `tests/database/private-test-repository.test.ts` | Category/channel connects, included reads, list filter and deletes (9 tests) |
+| `tests/database/warn-repository.test.ts` | Warning create, `findFirst`/`findFirstOrThrow` and numeric-key delete (4 tests) |
+| `tests/database/repository-index.test.ts` | Repository barrel forwards every module's helpers by identity (25 tests) |
 | `tests/apps/site/layout.test.tsx` | `RootLayout` renders children in the document shell, font classes, metadata, and Geist font loaders (5 tests, jsdom) |
-| `tests/apps/site/page.test.tsx` | Home page renders one `Sign In` button and no headings, does not navigate on render, and pushes `/signin` on click (3 tests, jsdom) |
+| `tests/apps/site/page.test.tsx` | Home page renders the project name and no interactive controls (1 test, jsdom) |
 | `tests/apps/site/next-config.test.ts` | `cacheComponents` and `partialPrefetching` flags plus the Turbopack CSS rule (2 tests) |
-| `tests/apps/site/api/health.test.ts` | `GET /api/health` returns JSON `{ ok: true }` (1 test) |
-| `tests/apps/site/routes.test.ts` | Frontend path constants match the configured `signIn`/`signOut` values, registration convention and shared home destination (3 tests) |
-| `tests/apps/site/auth-form.test.ts` | Sign-in/registration validation: happy path, bounds, email format, mismatch and error detection (13 tests) |
-| `tests/apps/site/auth-pages.test.tsx` | Both route pages mount the correct form and expose metadata (2 tests, jsdom) |
-| `tests/apps/site/sign-in-form.test.tsx` | Sign-in rendering, validation, loading/disabled state, credentials success/error, password reveal, three provider buttons with redirect states and safe `?error=` rendering (12 tests, jsdom) |
-| `tests/apps/site/auth-options.test.ts` | Provider registration, minimal scopes, env names, JWT session policy, error page, Secure cookies, Discord id mapping, `signIn` event persistence and credentials authorization (15 tests) |
-| `tests/apps/site/discord-login-flow.test.ts` | Real NextAuth callback handler with an in-memory adapter: first login, returning login, explicit link and a failed id write (4 tests) |
-| `tests/apps/site/auth-user.test.ts` | Platform username/avatar mapping, the `createUser` adapter wrapper and Discord id forwarding (7 tests) |
-| `tests/apps/site/auth-error.test.ts` | Generic NextAuth error-code mapping and non-leaking fallback (5 tests) |
-| `tests/apps/site/register-form.test.tsx` | Registration rendering, validation summary, mismatch, password rule, loading/success focus, API error mapping (8 tests, jsdom) |
-| `tests/apps/site/oauth.test.ts` | Shared provider ids/labels match the NextAuth registration and the `isOAuthProviderId` guard rejects untrusted values (4 tests) |
-| `tests/apps/site/hash.test.ts` | Fixed Argon2id parameters for `createHash`, argument order for `verifyHash`, and error propagation (5 tests) |
-| `tests/apps/site/auth-service.test.ts` | Filter forwarding, generated usernames, Argon2id hashing, explicit Prisma create columns, `setUserDiscordId` idempotence and conflict logging with the database mocked (10 tests) |
-| `tests/apps/site/api/auth/register.test.ts` | `POST /api/auth/register`: normalisation, validation status codes (including `null`, arrays, scalars and malformed JSON), duplicate pre-check, P2002 race and 500 paths (10 tests) |
-| `tests/apps/site/api/auth/nextauth-route.test.ts` | Catch-all handler exports and the adapter/options/logger wiring around `NextAuth()` (3 tests) |
-| `tests/apps/site/auth-shell.test.tsx` | Skip link, single heading, labelled region, main landmark, children and footer slot (2 tests, jsdom) |
-| `tests/apps/site/form-field.test.tsx` | Label/ARIA wiring, help/error exclusivity, controlled callbacks and password reveal toggle (5 tests, jsdom) |
+| `tests/apps/site/api/health.test.ts` | `GET /api/health` returns a 200 JSON response `{ ok: true }` (1 test) |
+| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers in `nginx.conf`, plus the Compose API publication contract (8 tests) |
+
+The account/registration API suites and the form/component suites that called them
+were deleted with those endpoints; the hash-helper suite moved from `tests/apps/site/`
+to `tests/database/` because the helper now lives in the `database` package.
 
 `tests/apps/discordBot/core/fixtures/` contains the modules imported by the loader
 tests: valid and invalid commands (including a nested directory), buttons, events,
@@ -64,8 +73,8 @@ application modules.
 ## Test conventions
 
 - External boundaries are mocked: `dotenv`, `discord.js`, the Prisma packages,
-  `next/font/google`, and the collaborators of `main.ts` (loader, client, `ENV`,
-  shutdown, and the shared logger). Application logic is exercised directly.
+  `argon2`, `next/font/google`, and the collaborators of `main.ts` (loader, client,
+  `ENV`, shutdown, and the shared logger). Application logic is exercised directly.
 - `main.ts` runs its boot sequence at import time, so `main.test.ts` calls
   `vi.resetModules()` and re-imports it for each case. `process.exit` is a no-op by
   default and is replaced with a throwing implementation in the missing-credentials
@@ -77,10 +86,6 @@ application modules.
 - Component tests use `@testing-library/react` with jsdom. The layout test emits a
   React warning about rendering `<html>` inside a container div; the assertions still
   pass and the warning is pre-existing.
-- Tests that assert calls made during module evaluation (the NextAuth catch-all
-  route) record arguments in plain closure arrays rather than `vi.fn()` spies:
-  the hoisted spy instance observed by the mock factories can differ from the one
-  the test scope reads, so `mock.calls` stays empty.
 - The shared-logger tests write to a temporary directory under `/tmp/opencode` and
   temporarily change the working directory inside the Vitest worker, so they do not
   touch the repository's `logs/` directory.
@@ -91,26 +96,29 @@ application modules.
 
 | Alias | Target | Reason |
 | --- | --- | --- |
-| `shared` | `shared/src/index.ts` | Tests run without building the gitignored `shared/dist` |
+| `shared` | `packages/shared/src/index.ts` | Tests run without building the gitignored `shared/dist` |
 | `discord.js`, `dotenv` | The bot package's `node_modules` links | These are workspace-package dependencies, not root dependencies |
 | `@prisma/client`, `@prisma/adapter-pg`, `@prisma/config` | The database package's `node_modules` links | Mocks must bind to the same module ids the sources import; tests never need a generated client |
 | `react`, `react-dom` (and subpaths) | The site package's copies | Keeps a single React instance for `@testing-library/react` |
 | `next/font/google` | Its Next.js build stub | Allows the layout test to mock the specifier |
-| `next-auth`, `next-auth/*` (including `react`), `next/link`, `next/navigation` | The site package's copies | Root-level tests mock these framework boundaries and import the pure provider config, so specifiers must bind to the site's modules |
-| `@/*` | `apps/site/src/*` | Mirrors the site tsconfig alias for components imported by tests |
-| `database`, `argon2`, `@auth/prisma-adapter` | `database/src/index.ts` and the site package's own copies | Root tests mock these site dependencies, so their specifiers must resolve to the ids the site sources import |
+| `argon2` | The database package's copy | The hash suite mocks the native binding at the module id the source imports |
+| `@/*` | `apps/site/src/*` | Mirrors the site tsconfig alias |
+| `@nestjs/*` | The API package's `node_modules` links | Nest packages are dependencies of `apps/api`, not of the root |
 
 The `@vitejs/plugin-react` plugin enables the automatic JSX runtime for `.tsx`
 sources, and `test.exclude` uses `**/node_modules/**` so nested installs cannot leak
-dependency test files into the suite.
+dependency test files into the suite. The removed API suites no longer need aliases
+for `next-auth`, `next/link`, `next/navigation` or `@auth/prisma-adapter`.
 
 ## TypeScript checking of tests
 
 `tests/tsconfig.json` uses `esnext`/`bundler` resolution to match `apps/site`, plus
-the DOM library, `allowImportingTsExtensions`, React and NextAuth type aliases and
-the site's `@/*` path alias, so the site component and auth-config tests typecheck. It supports both ESLint's
-type-aware `projectService` and
-the `tests/` leg of `pnpm run typecheck`, which now covers the bot, `shared`, `tests/`
+the DOM library, `allowImportingTsExtensions`, React type aliases and the site's
+`@/*` path alias, so the remaining site component tests typecheck. It also enables
+`experimentalDecorators`/`emitDecoratorMetadata` and maps `@nestjs/*` to the API
+package, because the API tests import decorated Nest sources. It supports both
+ESLint's type-aware `projectService` and the `tests/` leg of `pnpm run typecheck`,
+which covers the bot, `apps/api`, `packages/shared`, `packages/database`, `tests/`
 and `apps/site`.
 
 ## Coverage caveats
@@ -118,16 +126,17 @@ and `apps/site`.
 With `pnpm run test:coverage`, some files appear with `0%` even though their behavior
 is exercised:
 
-- `shared/src/index.ts` and `database/src/index.ts` contain only re-export
-  statements; `shared` is additionally reached through an alias with mocked
-  dependencies, so no executable statements are attributed to either file.
+- `packages/shared/src/index.ts` and `packages/database/src/index.ts` contain only
+  re-export statements; `shared` is additionally reached through an alias with
+  mocked dependencies, so no executable statements are attributed to either file.
 - Fixture modules imported natively through `file://` URLs show low or zero coverage
   rows that do not reflect the loader tests' branch coverage.
 - `apps/site/src/app/globals.css` is reported at `0%` because it is a stylesheet,
   not executable code.
 
 The meaningful coverage numbers are those for `apps/discordBot/src`,
-`shared/src/utils/logger.ts`, `database/src`, and the site TypeScript modules.
+`packages/shared/src/utils/logger.ts`, `packages/database/src`, and the site
+TypeScript modules.
 
 ## Related documents
 

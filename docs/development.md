@@ -12,7 +12,7 @@ component map in [Architecture](./architecture.md).
 ## Prerequisites
 
 - Node.js 24 or newer (CI uses Node.js 24, matching the bot Dockerfile).
-- pnpm 12.23.0. The version is pinned in the `devEngines` field of the root `package.json`; CI currently pins 12.18.0.
+- pnpm 12.23.0. The version is pinned in the `devEngines` field of the root `package.json`; CI pins the same 12.23.0.
 - Git, required by Husky to install the hooks.
 
 ## Install dependencies
@@ -29,9 +29,9 @@ The workspace packages also run their own `prepare` scripts during install: `sha
 
 ## Building the packages
 
-`shared` and the bot compile with plain `tsc`, `database` compiles with
-`tsc -p tsconfig.build.json`, and all three emit into a gitignored `dist/` directory;
-the site uses `next build`:
+`shared` and the bot compile with plain `tsc`, `database` with
+`tsc -p tsconfig.build.json`, `api` with `nest build`, and all four emit into a
+gitignored `dist/` directory; the site uses `next build`:
 
 ```sh
 pnpm -r build
@@ -42,7 +42,7 @@ The build order matters: the bot resolves `shared` through `shared/dist`. A fres
 `database` has run `prisma generate` plus `tsc`; if `shared/dist` is deleted manually,
 rebuild it with `pnpm --filter shared build` (or `pnpm -r build`) before running
 `typecheck`, `dev`, or `start`. `pnpm -r build` runs the packages in topological order
-(shared and database before the bot and the site).
+(shared and database before `api`, the bot and the site).
 
 `database/tsconfig.build.json` sets `rootDir: "src"` and inherits `outDir: "dist"`,
 so the build emits `dist/index.js` and `dist/index.d.ts`, which are exactly the paths
@@ -59,7 +59,7 @@ from the repository root:
 | Package | `files` / `prepack` | What the tarball contains |
 | --- | --- | --- |
 | `shared` | `files: ["dist"]`, `prepack: pnpm run build` | `dist/` (including `dist/utils`) and `package.json`. |
-| `database` | `files: ["dist"]`, `prepack: pnpm run build` | Flat `dist/` with `index.js`, `index.d.ts`, `env.*` and `setup.*`. |
+| `database` | `files: ["dist"]`, `prepack: pnpm run build` | `dist/` with top-level `index.*`, `env.*`, `setup.*`, `hash.*` plus `repository/` and `types/` subdirectories. |
 
 `pnpm pack` runs `prepack` for both packages, so the archive contains a fresh, flat
 build whose paths match `main`, `types`, and `exports`. The generated Prisma client is
@@ -72,10 +72,10 @@ Inspect an archive without publishing:
 
 ```sh
 mkdir -p /tmp/veyra-packs
-(cd shared && pnpm pack --pack-destination /tmp/veyra-packs)
-(cd database && pnpm pack --pack-destination /tmp/veyra-packs)
+(cd packages/shared && pnpm pack --pack-destination /tmp/veyra-packs)
+(cd packages/database && pnpm pack --pack-destination /tmp/veyra-packs)
 tar -tzf /tmp/veyra-packs/shared-0.1.0.tgz
-tar -tzf /tmp/veyra-packs/database-0.1.0.tgz
+tar -tzf /tmp/veyra-packs/database-0.4.0.tgz
 ```
 
 `pnpm-workspace.yaml` enables `injectWorkspacePackages`, so `pnpm deploy` and package
@@ -103,62 +103,71 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 - `db` — `postgres:18-alpine` with a persistent named volume mounted at
   `/var/lib/postgresql` (the PostgreSQL 18 image keeps `PGDATA` in a versioned
   subdirectory of that path) and a `pg_isready` healthcheck.
+- `api` — the NestJS service built from `apps/api/Dockerfile` with `target: runtime`;
+  it listens on a fixed internal port `3001`, is not published on the host and is
+  reachable publicly only through nginx at `/api/`. Its healthcheck probes
+  `http://127.0.0.1:3001/` inside the container.
 - `site` — the Next.js website built from `apps/site/Dockerfile`; the build context is
   the repository root, and the image runs `next start` from a `pnpm deploy --prod`
   output directory.
-- `nginx` — reverse proxy built from `nginx/Dockerfile` (the config lives in
-  `nginx/nginx.conf`). The active configuration listens on port 80, proxies `/` to
-  `http://site:3000` (the `site` service name on the `veyra-net` compose network), and
-  uses `$connection_upgrade` from the active `map` block. The HTTPS server is still
-  commented out, so the mounted `ssl/` files are not read and the published port 443
-  has no listener yet.
+- `nginx` — HTTPS reverse proxy built from `nginx/Dockerfile` (the config lives in
+  `nginx/nginx.conf`). Port 80 only redirects to HTTPS; the port 443 server uses the
+  mounted `ssl/` pair and proxies `/` to `veyra_site` (`site:3000`) and `/api/` to
+  `veyra_api` (`api:3001`) on the `veyra-net` compose network. The `/api/` location
+  strips its prefix via `proxy_pass http://veyra_api/;`, while an exact
+  `/api/health` location keeps the site's probe on the frontend upstream. Proxy
+  headers and `$connection_upgrade` (from the active `map`) are inherited by every
+  location.
+- `migrate` — one-shot Prisma migration job built from
+  `packages/database/Dockerfile.migrate`; it waits for a healthy `db` and uses
+  `DATABASE_CONNECTION_STRING` from the root `.env`.
 - `discord-bot` — bot runtime built from `apps/discordBot/Dockerfile` with
   `target: runtime`, containing the compiled `dist/` plus production dependencies
-  (workspace `shared` and `database` included). Both application Dockerfiles copy the
-  workspace sources, install with `--ignore-scripts`, then build `shared` and
-  `database` before the application and restore the generated Prisma client after
-  `pnpm deploy`; the site also needs `docs/brand-identity/tokens/tokens.css` and
-  restores Turbopack's hashed externals. The site build needs no database URL:
-  the Prisma singleton is created on first use at runtime. The bot has no
-  healthcheck because it exposes no HTTP server.
+  (the injected workspace `shared` included). The bot Dockerfile copies only
+  `packages/shared` and `apps/discordBot`, installs with `--ignore-scripts`, runs
+  `pnpm -r run build` over the copied packages and then deploys the production
+  tree; no `database` sources or generated Prisma client are copied. The site
+  needs `docs/brand-identity/tokens/tokens.css` and restores Turbopack's hashed
+  externals, but declares no workspace dependency and builds no Prisma client.
+  The bot has no healthcheck because it exposes no HTTP server.
 
 ### Preparing the stack
 
 1. Copy `.env.example` to `.env` at the repository root. `POSTGRES_*` is interpolated
-   by Compose into the db service (environment and healthcheck);
-   `DATABASE_CONNECTION_STRING` and the OAuth client IDs/secrets are required by the
-   `site` service; `NEXTAUTH_URL` and `NEXTAUTH_SECRET` are passed through, and auth
-   routes return 500 until a secret is supplied. `DISCORD_TOKEN`,
+   by Compose into the db service (environment and healthcheck) and
+   `DATABASE_CONNECTION_STRING` into the `migrate` job. The `site` service needs no
+   credentials: its only API is the dependency-free health probe. `DISCORD_TOKEN`,
    `DISCORD_CLIENT_ID`, and `NODE_ENV` are injected into the bot container. With
    placeholder Discord credentials the bot logs the login error instead of crashing;
    the `unless-stopped` policy restarts it if the process exits.
-2. Place the TLS certificate pair in `ssl/` (`fullchain.pem`, `privkey.pem`, mounted
-   read-only at `/etc/nginx/ssl`); see `ssl/README.md` for a self-signed command for
-   local testing. The active nginx config does not read these files because the HTTPS
-   server block is commented out; they become required once that block is enabled.
+ 2. Place the TLS certificate pair in `ssl/` (`fullchain.pem`, `privkey.pem`, mounted
+    read-only at `/etc/nginx/ssl`); see `ssl/README.md` for a self-signed command for
+    local testing. The active HTTPS server reads both files at nginx startup, so a
+    missing pair prevents the proxy from starting. Use `curl -k` with the bundled
+    self-signed certificate, or install a CA-issued pair for a real deployment.
 
 ### Stack commands
 
 | Command | Description |
 | --- | --- |
 | `docker compose config` | Validates the merged compose file. |
-| `docker compose build` | Builds the nginx, site, and discord-bot images. |
-| `docker compose up -d` | Starts the stack; nginx waits for a healthy `site`. |
+| `docker compose build` | Builds the api, migrate, nginx, site, and discord-bot images. |
+| `docker compose up -d` | Starts the stack; nginx waits for a healthy `site` and `api`. |
 | `docker compose exec nginx nginx -t` | Tests the nginx configuration inside the running container. |
 | `docker compose down` | Stops the stack; the named db volume is preserved. |
 
-The previously documented blockers are fixed: both application images have the
-`database` workspace manifest, nginx defines `$connection_upgrade`, and the bot's
-impossible HTTP healthcheck was removed. The `SITE_API_URL` variable passed to the
-bot container is not read by the bot code. HTTPS is still not enabled: port 443 is
-published but has no listener until the commented server block is activated.
+The previously documented blockers are fixed: nginx defines `$connection_upgrade`
+and the bot's impossible HTTP healthcheck was removed; the bot image still does not
+copy the `database` workspace manifest. HTTPS is enabled on port 443 and port 80
+only redirects to it; the API is proxied at `/api/` instead of being published on
+the host.
 
 nginx resolves `proxy_pass` upstreams when the configuration is loaded, so `nginx -t`
-succeeds only while a container resolvable as `site` exists on the compose network.
-Inside a running stack `docker compose exec nginx nginx -t` is the reliable check; for
-an isolated image test, attach a placeholder with
+succeeds only while containers resolvable as `site` and `api` exist on the compose
+network. Inside a running stack `docker compose exec nginx nginx -t` is the reliable
+check; for an isolated image test, attach placeholders with
 `docker run --rm -d --network veyra_veyra-net --network-alias site alpine:3 sleep 60`
-first.
+and a second one with `--network-alias api`.
 
 ## Code documentation conventions
 
@@ -177,14 +186,19 @@ convention. Keep comments and docs in sync with the code in the same change.
 | --- | --- |
 | `pnpm run lint` | Runs ESLint over the repository. Prettier violations are reported as ESLint errors for TypeScript files. |
 | `pnpm run format` | Rewrites supported files with Prettier. Files listed in `.prettierignore` are skipped. |
-| `pnpm run typecheck` | Type-checks `apps/discordBot`, `shared`, `tests/` and `apps/site` with the `tsc` binary; `database` is compiled by its own build. |
+| `pnpm run typecheck` | Type-checks `apps/discordBot`, `apps/api`, `packages/shared`, `packages/database`, `tests/` and `apps/site` with the `tsc` binary. |
 | `pnpm run test` | Runs the Vitest suite once over the `tests/` directory. |
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-Lint, typecheck and tests all pass. The `prefers-reduced-motion` block in
-`docs/brand-identity/tokens/tokens.css` uses `!important` deliberately; the
-`css/no-important` rule is disabled in `eslint.config.mjs`.
+Lint and the 38-file test suite pass. `typecheck` and `pnpm -r build` currently
+fail in `packages/database`: `src/types/bots.ts` and `src/repository/bots.ts` still
+reference `version`/`filePath`/`changelog` removed by migration `20261128120000`,
+which added `BotVersion.repositoryUrl`. See the "Known gaps" section of
+[Data model and storage](./data-model.md#known-gaps-in-the-model). The
+`prefers-reduced-motion` block in `docs/brand-identity/tokens/tokens.css` uses
+`!important` deliberately; the `css/no-important` rule is disabled in
+`eslint.config.mjs`.
 
 ## Tests
 
@@ -205,8 +219,8 @@ packages so it is neither compiled by them nor auto-loaded by the bot's loader.
   implementation to reproduce the real halting behavior.
 - The test-only `resolve.alias` entries in `vitest.config.js` map `shared` to its
   TypeScript source (so the suite does not depend on the gitignored `shared/dist`
-  build), `discord.js`, `dotenv`, and `@prisma/*` to the workspace packages that
-  install them, React to the site's copy, and `next/font/google` to its build stub.
+  build), `discord.js`, `dotenv`, `@prisma/*` and `argon2` to the workspace packages
+  that install them, React to the site's copy, and `next/font/google` to its build stub.
   The comments in the config explain each alias.
 - `tests/tsconfig.json` uses the same `esnext`/`bundler` resolution and React type
   aliases as `apps/site`, plus the DOM library and `allowImportingTsExtensions`, so
@@ -239,7 +253,7 @@ Bypass a hook only in emergencies with `git commit --no-verify` or `git push --n
 `.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
 
 1. Checkout the repository.
-2. Install pnpm 12.18.0 (the version pinned in `.github/workflows/ci.yml`; the repository pin and Docker images use 12.23.0) and Node.js 24 with the pnpm store cache.
+2. Install pnpm 12.23.0 (the version pinned in `.github/workflows/ci.yml`, in `devEngines` and in the Docker images) and Node.js 24 with the pnpm store cache.
 3. Install dependencies with `pnpm install --frozen-lockfile`.
 4. Run `pnpm run lint`.
 5. Run `pnpm run typecheck`.
@@ -247,6 +261,8 @@ Bypass a hook only in emergencies with `git commit --no-verify` or `git push --n
 7. Run `pnpm run test`.
 
 The `quality` job has a 10-minute timeout, read-only repository permissions, and cancels superseded runs on the same ref.
+
+`.github/workflows/release.yml` handles versioning separately: it opens a version pull request with `pnpm run version` when changesets exist and does nothing when there are none. Tagging is a manual, approval-gated step (`pnpm run release`). See [Versioning and releases](./versioning-and-releases.md).
 
 ## TypeScript 6 and 7 side-by-side
 

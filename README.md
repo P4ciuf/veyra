@@ -35,12 +35,12 @@ The experience is designed to be **consistent** between the website and the Disc
 
 ## Current implementation status
 
-Veyra is in early development: this document describes the **target product**, and most feature sections below are the plan, not current behavior. Account features are the exception — registration, sign-in, sign-out and linked-provider settings are implemented in `apps/site`. What exists today:
+Veyra is in early development: this document describes the **target product**, and most feature sections below are the plan, not current behavior. What exists today:
 
 - **`apps/discordBot`** — the official bot skeleton: environment validation, auto-loading of interaction modules (commands, events, buttons, menus, modals), REST registration of loaded slash commands, an `interactionCreate` dispatcher that routes commands, buttons, menus and modals, and Discord login. There is no distribution flow yet.
-- **`apps/site`** — a Next.js 16 app with a placeholder landing page, a `/api/health` endpoint used by the compose healthcheck, account screens at `/register`, `/signin`, `/signout` and `/account`, and API routes for registration, NextAuth and linked-provider management (email/password plus GitHub, Google and Discord OAuth).
-- **`shared`** — workspace package with the logging facade used by the bot.
-- **`database`** — Prisma 7 data layer with the PostgreSQL driver adapter and a lazy `prisma` singleton; imported by the site's registration and auth routes. The bot declares it as a dependency but does not import it yet.
+- **`apps/site`** — a Next.js 16 app with a placeholder landing page and a `/api/health` endpoint used by the compose healthcheck. It is the site's only API; the former account, registration and NextAuth endpoints were removed. The project also ships a NestJS service in `apps/api`, exposed under `/api/`.
+- **`packages/shared`** — workspace package with the logging facade used by the bot.
+- **`packages/database`** — Prisma 7 data layer with the PostgreSQL driver adapter, a lazy `prisma` singleton and typed repositories. No application imports it today; both `discord-bot` and `api` declare it as a dependency without using it.
 - **`docs/` and `schemas/`** — project documentation, the [Veyra Bot Metadata Specification](./docs/specifications/bot-metadata.md), and the official [`veyra.json` JSON Schema](./schemas/bot-metadata.schema.json).
 
 The phased plan for everything else is tracked in [ROADMAP.md](./ROADMAP.md).
@@ -77,7 +77,7 @@ Every distributed bot keeps a reference to the project:
 
 ### Bot submissions
 
-- Registered users can propose new bots (public GitHub link or file upload)
+- Registered users can propose new bots (public GitHub link to a dedicated repository; an initial file upload may be supported for review)
 - Every repository includes a [`veyra.json`](./docs/specifications/bot-metadata.md) manifest validated against the [official JSON Schema](./schemas/bot-metadata.schema.json)
 - Staff review with `Pending` / `Approved` / `Rejected` states
 - Notifications on updates and final upload after approval
@@ -135,9 +135,17 @@ Each bot is identified by:
 - documentation
 - license (SPDX identifier or expression)
 
-The catalog metadata comes from the repository's [`veyra.json`](./docs/specifications/bot-metadata.md) manifest, which is validated against the [official JSON Schema](./schemas/bot-metadata.schema.json).
+Each bot lives in its own public GitHub repository, and each version of that
+bot lives on its own branch in that repository. The catalog references a bot
+through its repository URL and the version declared by the manifest at the root
+of the corresponding branch; a new release adds a new branch instead of editing
+an already published one. The catalog metadata comes from that branch's
+[`veyra.json`](./docs/specifications/bot-metadata.md) manifest, which is validated against the [official JSON Schema](./schemas/bot-metadata.schema.json).
 
 ### Expected bot structure
+
+The tree below is the root of one version branch in the bot's dedicated
+repository:
 
 ```
 my-bot/
@@ -150,7 +158,7 @@ my-bot/
 └── ...                    # source code
 ```
 
-`veyra.json` is the machine-readable submission manifest; `global_settings.json` remains the runtime configuration file that users can edit after downloading the bot.
+`veyra.json` is the machine-readable submission manifest; `global_settings.json` remains the runtime configuration file that users can edit after downloading the bot. The same layout is repeated on each version branch of the repository. Branch names are intentionally not prescribed: the current contract requires one branch per version but no specific naming rule ([metadata specification §2.1](./docs/specifications/bot-metadata.md#21-repository-and-version-branches)).
 
 The complete template is [`docs/bot-standard/global_settings.json`](./docs/bot-standard/global_settings.json).
 At minimum, the file exposes the bot name, description, developer, prefix, activity
@@ -181,8 +189,8 @@ A minimal shape:
 ## Requirements for submitting a bot
 
 - The bot is **open-source** and its source code is available
-- The repository is **public** (if provided as a link)
-- The repository includes a valid [`veyra.json`](./docs/specifications/bot-metadata.md) manifest in its root
+- The bot has its own **public GitHub repository**, containing one bot only
+- Each submitted version has its own branch, whose root includes a valid [`veyra.json`](./docs/specifications/bot-metadata.md) manifest
 - The bot is **working**
 - It includes setup and usage instructions
 - It complies with [Veyra's publication terms](./docs/bot-standard/VBS-SPECIFICATION.md)
@@ -196,7 +204,7 @@ A minimal shape:
 | -------------------- | ------------------------------------------------------- |
 | Official Website     | Catalog, authentication, configuration and distribution |
 | Official Discord Bot | Distribution, testing and ticket management             |
-| Bot Repository       | Source code of the available bots                       |
+| Bot Repositories     | One GitHub repository per bot, one branch per version   |
 | User Dashboard       | Accounts, distributions and requests                    |
 | Submission System    | Proposal, review and publication                        |
 | Ticket System        | Integrated support between website and Discord          |
@@ -204,16 +212,16 @@ A minimal shape:
 
 ### Tech stack
 
-Partially decided — Phase 0 of the [roadmap](./ROADMAP.md) is in progress.
+Foundations are complete; package storage and hosting remain open decisions (see [roadmap](./ROADMAP.md)).
 
 | Area            | Choice                                                                           |
 | --------------- | -------------------------------------------------------------------------------- |
 | Frontend        | Next.js 16 (React 19, Tailwind CSS 4) — scaffolded in `apps/site`                |
 | Official bot    | TypeScript, discord.js v14, Node.js 24 — skeleton in `apps/discordBot`           |
-| Shared code     | TypeScript workspace package (`shared`), winston logging facade                  |
+| Shared code     | TypeScript workspace package (`packages/shared`), winston logging facade          |
 | Package manager | pnpm 12.23.0                                                                     |
-| Backend / API   | Next.js App Router routes in `apps/site` (`/api/health`, `/api/auth/*`)          |
-| Database        | PostgreSQL via Prisma 7 (`database` package, imported by the site's auth routes) |
+| Backend / API   | NestJS service in `apps/api` (`GET /`, port 3001, proxied at `/api/`); the site keeps only `GET /api/health` |
+| Database        | PostgreSQL via Prisma 7 (`packages/database`, used by its repository layer/tests) |
 | Package storage | _TBD_                                                                            |
 | Hosting         | _TBD_                                                                            |
 
@@ -224,13 +232,14 @@ Partially decided — Phase 0 of the [roadmap](./ROADMAP.md) is in progress.
 ```
 veyra/
 ├── apps/
+│   ├── api/            # NestJS HTTP service (port 3001, behind nginx /api/)
 │   ├── site/           # official website (Next.js)
 │   └── discordBot/     # official Discord bot
-├── catalog/            # catalog data and assets (placeholder)
-├── database/           # Prisma data layer (schema and client)
 ├── docs/               # project documentation and guides
+├── packages/
+│   ├── database/       # Prisma data layer (schema, client and repositories)
+│   └── shared/         # shared code between applications
 ├── schemas/            # machine-readable specifications (JSON Schema)
-├── shared/             # shared code between applications
 ├── tests/              # Vitest test suite
 ├── .github/            # CI workflows
 ├── CONTRIBUTING.md
@@ -239,6 +248,9 @@ veyra/
 ├── README.md
 └── LICENSE
 ```
+
+Catalog bot sources are not part of this repository: each bot has its own GitHub
+repository with one branch per version.
 
 ---
 
@@ -258,20 +270,21 @@ without them). The variable names are documented in the root `.env.example`.
 Privileged intents (`MessageContent`, `GuildMembers`) must be enabled in the
 Discord developer portal.
 
-`pnpm install` runs the workspace `prepare` scripts, which build `shared` and
-generate plus build `database` into its flat `dist/`; a fresh clone is therefore
-runnable after the install. To rebuild explicitly, `pnpm -r build` builds every
-workspace package (`shared`, `database`, the bot and the site). The bot still
-resolves `shared` through the gitignored `shared/dist` output, so keep that
+`pnpm install` runs the workspace `prepare` scripts, which build `packages/shared`
+and generate plus build `packages/database` into its flat `dist/`; a fresh clone is
+therefore runnable after the install. To rebuild explicitly, `pnpm -r build` builds
+every workspace package (`shared`, `database`, `api`, the bot and the site). The bot still
+resolves `shared` through the gitignored `packages/shared/dist` output, so keep that
 directory present.
 
 ```bash
-pnpm -r build                   # builds shared, database, bot and site
+pnpm -r build                   # builds shared, database, api, bot and site
 pnpm --filter discord-bot dev   # run the bot in watch mode
 ```
 
-Quality commands: `pnpm run lint`, `pnpm run typecheck` (bot, `shared`, tests and
-site), `pnpm run test`, plus `pnpm -r build` in CI.
+Quality commands: `pnpm run lint`, `pnpm run typecheck` (bot, api,
+`packages/shared`, `packages/database`, tests and site), `pnpm run test`, plus
+`pnpm -r build` in CI.
 See [docs/development.md](./docs/development.md) for the complete workflow
 (builds, tests, Git hooks, CI, Docker).
 
@@ -281,10 +294,10 @@ See [docs/development.md](./docs/development.md) for the complete workflow
 
 Veyra is built for the community. You can contribute in two ways:
 
-1. **Submitting a bot** from your dashboard on the website (see [requirements](#requirements-for-submitting-a-bot)); the repository must include a [`veyra.json`](./docs/specifications/bot-metadata.md) manifest
+1. **Submitting a bot** from your dashboard on the website (see [requirements](#requirements-for-submitting-a-bot)); the bot's own repository must include a [`veyra.json`](./docs/specifications/bot-metadata.md) manifest at the root of each version branch
 2. **Contributing to the platform's code** through issues and pull requests
 
-Before opening a PR, please open an issue to discuss the change. Read the full guidelines in [CONTRIBUTING.md](./CONTRIBUTING.md), which includes the dedicated submission process for the bot catalog ([docs/ADDING_BOTS.md](./docs/ADDING_BOTS.md)).
+Before opening a PR, please open an issue to discuss the change. Read the full guidelines in [CONTRIBUTING.md](./CONTRIBUTING.md), which includes the dedicated submission process for the bot catalog ([docs/ADDING_BOTS.md](./docs/ADDING_BOTS.md)). Changes to versioned code require a Changeset file; see [Versioning and releases](./docs/versioning-and-releases.md) and the repository [CHANGELOG.md](./CHANGELOG.md).
 
 Security vulnerabilities must be reported privately, never through public issues — see [SECURITY.md](./SECURITY.md).
 
