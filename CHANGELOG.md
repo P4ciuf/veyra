@@ -1,18 +1,5 @@
 # Changelog
 
-## 1.0.0
-
-### Major Changes
-
-- Baseline release for the work completed since the v0.3.0 release commit
-  (`cef5e94`): the workspace moved to `apps/*` and `packages/*`, a NestJS API
-  service was added with Compose and nginx wiring, the retired site auth
-  endpoints and pages were removed, the Prisma schema received a destructive
-  migration, the bot loader and Dockerfiles were updated, and Changesets now
-  owns versioning and changelogs for the root and every workspace package.
-  This release is major because the site's public HTTP API lost every endpoint
-  except `GET /api/health`.
-
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -20,31 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.0.0] - 2026-11-28
+
+First release-numbered milestone after `v0.3.0`, tagged from `be72c5a` on `main`.
+It covers the nine commits after the `v0.3.0` release commit (`cef5e94`):
+`811cb98`, `8c46104`, `77524bb`, `964b116`, `10647a5`, `5e375f5`, `3e4f18b`,
+`859edd2` and `be72c5a`. The bump is major because the site's public HTTP API
+lost every endpoint except `GET /api/health` and the seventh Prisma migration is
+destructive. `README.md` and `ROADMAP.md` still describe the target product
+rather than shipped behavior.
+
 ### Added
 
+- 2026-11-28 — Moved `database` and `shared` into `packages/database` and
+  `packages/shared`, keeping the `apps/*` and `packages/*` workspace layout and
+  adding a migrate-only Dockerfile for the database.
 - 2026-11-28 — NestJS API service in `apps/api`: validated `@nestjs/config`
   configuration, explicit `HOST`/`PORT` binding, optional Observe telemetry, a
   root liveness route, a multi-stage Dockerfile and a Compose service reachable
   through nginx at `/api/`; `tests/apps/api/` covers the new code.
+- 2026-11-28 — Typed database layer in `packages/database`: repositories for the
+  Prisma models, matching input/filter types and the Argon2id hash helper moved
+  out of `apps/site`.
 - 2026-11-28 — Seventh migration
   `20261128120000_add_repository_url_and_update_user_relations`: adds
   `BotVersion.repositoryUrl` and drops `Bot.filePath`/`Bot.version`,
   `BotVersion.filePath`/`changelog` and the warned-user foreign key on `Warn`.
-  The migration is destructive; `packages/database/src/types/bots.ts` and
-  `repository/bots.ts` still reference the dropped fields, which needs a code
-  change outside this documentation pass.
+  The migration is destructive; catalog-bot types were aligned with the new
+  release shape in `be72c5a` (see Fixed).
+- 2026-11-28 — Adopted Changesets for versioning: `.changeset/config.json`, the
+  release workflow, agent release skills and per-package `CHANGELOG.md` files.
+  Versions are independent per workspace unit; the root follows the highest bump
+  in a release.
 
 ### Changed
 
 - 2026-11-28 — nginx now serves HTTPS on port 443 with the read-only-mounted
   `ssl/` pair and redirects port 80 to it; the API is published only through
-  the `/api/` upstream on container port 3001. No route contract changed.
-- 2026-11-28 — Completed a documentation and comment pass: corrected stale
-  JSDoc/`///` claims about removed schema fields and the retired NextAuth flow,
-  added missing JSDoc to repositories, types, Prisma fields and the Observe
-  module, and aligned the root/docs guides, API notes, roadmap, security and
-  contribution policies with the current workspace layout and commands. No
-  application code, formatting or tests were modified.
+  the `/api/` upstream on container port 3001. No site route contract changed.
+- 2026-11-28 — In `3e4f18b`, completed a documentation and comment pass:
+  corrected stale JSDoc/`///` claims about removed schema fields and the retired
+  NextAuth flow, added missing JSDoc to repositories, types, Prisma fields and
+  the Observe module, and aligned the root/docs guides, API notes, roadmap,
+  security and contribution policies with the current workspace layout and
+  commands. That commit changed no application code, formatting or tests.
+- 2026-11-28 — `site` 0.3.0 → 1.0.0 (major: all API endpoints except health were
+  removed, a breaking change). The health route, its `{ "ok": true }` / 200 contract
+  and its test are unchanged; documentation now describes it as the only API.
+- 2026-11-28 — `discord-bot` 0.2.0 → 0.2.1: loader and event comments were
+  refreshed, a redundant signal comment was removed and the image now installs
+  with Corepack and builds the workspace packages explicitly. No command, event
+  or interaction contract changed.
+- 2026-11-28 — Release preparation set the workspace versions to `veyra` 1.0.0,
+  `api` 0.1.0, `discord-bot` 0.2.1, `site` 1.0.0, `shared` 0.1.1 and
+  `database` 1.0.0, each with a generated changelog section.
 
 ### Removed
 
@@ -55,11 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The `database`, `shared`, `lucide-react` and `react-icons` declarations were also
   dropped from `apps/site` because nothing in it imports them anymore.
 
-### Changed
+### Fixed
 
-- 2026-11-28 — `site` 0.3.0 → 1.0.0 (major: all API endpoints except health were
-  removed, a breaking change). The health route, its `{ "ok": true }` / 200 contract
-  and its test are unchanged; documentation now describes it as the only API.
+- 2026-11-28 — Aligned catalog-bot input types with the generated Prisma client
+  after migration `20261128120000`: bots no longer carry release fields and
+  `BotVersion` uses `repositoryUrl` instead of `filePath`/`changelog`
+  (`be72c5a`, tracked by a pending `database` patch changeset).
 
 ## [v0.3.0]
 
