@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v1.0.0] - 2026-11-28
 
-First release-numbered milestone after `v0.3.0`, tagged from `be72c5a` on `main`.
+First release-numbered milestone after `v0.3.0`, tagged from the release commit
+on `main`.
 It covers the nine commits after the `v0.3.0` release commit (`cef5e94`):
 `811cb98`, `8c46104`, `77524bb`, `964b116`, `10647a5`, `5e375f5`, `3e4f18b`,
 `859edd2` and `be72c5a`. The bump is major because the site's public HTTP API
