@@ -1,19 +1,14 @@
 /**
  * Tests for `apps/site/src/app/page.tsx`.
  *
- * The placeholder home page exposes a single "Sign In" button. It is a client
- * component: `next/navigation`'s `useRouter` is mocked so the suite can verify
- * that navigation happens only on click, never while rendering. The jsdom
- * environment is requested per file (the pragma below) so the rest of the
- * suite keeps running in the cheaper node one.
+ * With the account APIs removed, the placeholder home page has no interactive
+ * controls: the suite pins that it renders the project name and no buttons or
+ * links. It stays in the jsdom environment for DOM queries; the pragma is local
+ * to this file so the rest of the suite keeps using the cheaper node one.
  */
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-
-const mocks = vi.hoisted(() => ({ push: vi.fn() }));
-
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
 
 import Home from "../../../apps/site/src/app/page.tsx";
 
@@ -22,30 +17,14 @@ afterEach(() => {
   // never registers; without an explicit cleanup, renders from one test leak
   // into the queries of the next one.
   cleanup();
-  mocks.push.mockClear();
 });
 
 describe("Home page", () => {
-  it("renders a single Sign In button and no headings", () => {
+  it("renders the project name and no interactive controls", () => {
     render(<Home />);
 
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
-    expect(screen.queryByRole("heading")).toBeNull();
-  });
-
-  it("does not navigate during render", () => {
-    render(<Home />);
-
-    expect(mocks.push).not.toHaveBeenCalled();
-  });
-
-  it("navigates to /signin when the button is clicked", () => {
-    render(<Home />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
-
-    expect(mocks.push).toHaveBeenCalledOnce();
-    expect(mocks.push).toHaveBeenCalledWith("/signin");
+    expect(screen.getByRole("heading", { name: "Veyra" })).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

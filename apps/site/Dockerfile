@@ -1,38 +1,27 @@
 FROM node:24-alpine AS build
-RUN npm install --global pnpm@12.23.0
+
+RUN corepack enable
+RUN corepack prepare pnpm@12.23.0 --activate
+
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/site/package.json apps/site/next.config.ts apps/site/tsconfig.json ./apps/site/
-# `site` declares both workspaces; their manifests are required for a frozen install.
-COPY database/ ./database/
-COPY shared/ ./shared/
+# The workspace manifests are required for a frozen install; the site itself no
+# longer imports any workspace package.
+COPY packages/shared ./packages/shared
 COPY apps/site/src ./apps/site/src
 # globals.css imports the brand tokens by relative path: reproduce that path in the image.
 COPY docs/brand-identity/tokens/tokens.css ./docs/brand-identity/tokens/
 
-# Lifecycle scripts are skipped: the packages are built explicitly below, after
-# all their sources are present.
+# Lifecycle scripts are skipped: the site is built explicitly below.
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
-# Both workspaces expose dist/ through `exports`, and the auth routes import the
-# generated Prisma client, so they must be built before Turbopack bundles the site.
-RUN pnpm --filter shared build
-RUN pnpm --filter database build
-# No DATABASE_CONNECTION_STRING is needed here: the database barrel exports a
-# lazy client, so collecting route handlers has no runtime env requirements.
+# No workspace package or database URL is needed: the only API route is the
+# dependency-free health handler.
 RUN pnpm --filter site run build
 RUN pnpm --filter site --prod deploy /out
 
-# `pnpm deploy` rebuilds node_modules from the lockfile and therefore drops two
-# build artifacts: the generated Prisma client inside @prisma/client's virtual
-# store entry, and Turbopack's hashed external packages under .next/node_modules.
-# Copy both back so the deployed server can require them at runtime.
-RUN for src in node_modules/.pnpm/@prisma+client@*/node_modules/.prisma; do \
-      [ -d "$src/client" ] || continue; \
-      mkdir -p "/out/$(dirname "$src")/.prisma"; \
-      cp -a "$src/client" "/out/$(dirname "$src")/.prisma/client"; \
-    done
 RUN cp -a apps/site/.next/node_modules /out/.next/node_modules
 # These links were generated for the deeper apps/site workspace layout. The
 # deployed package sits two directory levels higher, so drop two "../" segments
