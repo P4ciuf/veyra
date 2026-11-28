@@ -1,0 +1,11 @@
+{
+  "changelog": ["@changesets/changelog-github", { "repo": "P4ciuf/veyra" }],
+  "commit": false,
+  "fixed": [],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [],
+  "privatePackages": { "version": true, "tag": true }
+}

@@ -1,9 +1,65 @@
 # Changelog
 
+## 1.0.0
+
+### Major Changes
+
+- Baseline release for the work completed since the v0.3.0 release commit
+  (`cef5e94`): the workspace moved to `apps/*` and `packages/*`, a NestJS API
+  service was added with Compose and nginx wiring, the retired site auth
+  endpoints and pages were removed, the Prisma schema received a destructive
+  migration, the bot loader and Dockerfiles were updated, and Changesets now
+  owns versioning and changelogs for the root and every workspace package.
+  This release is major because the site's public HTTP API lost every endpoint
+  except `GET /api/health`.
+
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- 2026-11-28 — NestJS API service in `apps/api`: validated `@nestjs/config`
+  configuration, explicit `HOST`/`PORT` binding, optional Observe telemetry, a
+  root liveness route, a multi-stage Dockerfile and a Compose service reachable
+  through nginx at `/api/`; `tests/apps/api/` covers the new code.
+- 2026-11-28 — Seventh migration
+  `20261128120000_add_repository_url_and_update_user_relations`: adds
+  `BotVersion.repositoryUrl` and drops `Bot.filePath`/`Bot.version`,
+  `BotVersion.filePath`/`changelog` and the warned-user foreign key on `Warn`.
+  The migration is destructive; `packages/database/src/types/bots.ts` and
+  `repository/bots.ts` still reference the dropped fields, which needs a code
+  change outside this documentation pass.
+
+### Changed
+
+- 2026-11-28 — nginx now serves HTTPS on port 443 with the read-only-mounted
+  `ssl/` pair and redirects port 80 to it; the API is published only through
+  the `/api/` upstream on container port 3001. No route contract changed.
+- 2026-11-28 — Completed a documentation and comment pass: corrected stale
+  JSDoc/`///` claims about removed schema fields and the retired NextAuth flow,
+  added missing JSDoc to repositories, types, Prisma fields and the Observe
+  module, and aligned the root/docs guides, API notes, roadmap, security and
+  contribution policies with the current workspace layout and commands. No
+  application code, formatting or tests were modified.
+
+### Removed
+
+- 2026-11-28 — Removed every API except `GET /api/health`: the NextAuth catch-all,
+  `POST /api/auth/register` and `GET`/`DELETE /api/account/providers` routes, their
+  UI pages/forms, API-only services and tests, the `next-auth` and
+  `@auth/prisma-adapter` dependencies and all OAuth/NextAuth environment variables.
+  The `database`, `shared`, `lucide-react` and `react-icons` declarations were also
+  dropped from `apps/site` because nothing in it imports them anymore.
+
+### Changed
+
+- 2026-11-28 — `site` 0.3.0 → 1.0.0 (major: all API endpoints except health were
+  removed, a breaking change). The health route, its `{ "ok": true }` / 200 contract
+  and its test are unchanged; documentation now describes it as the only API.
 
 ## [v0.3.0]
 
@@ -100,25 +156,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.1.0]
 
-No tagged release exists yet, so every change below is unreleased. This section
+The `v0.1.0` tag points to `28fce8f`, after the commits listed here. This section
 records the work committed on `main`, from the initial `LICENSE` commit
 (`08f676e`) through the documentation cleanup at `7a62ddc` (13 commits); no
-per-entry dates are available. Still-uncommitted work is listed under
-`[Unreleased]` above.
+per-entry dates are available. Later work is recorded in the sections above.
 
 ### Added
 
 - Repository foundation: Apache-2.0 `LICENSE` (the only file in commit `08f676e`), the project `README.md` and the ten-phase `ROADMAP.md`, the contribution and community policies (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `AGENTS.md`), and a pnpm 12.18.0 / Node.js 24 monorepo with the `apps/site`, `apps/discordBot`, `shared` and `database` workspaces, a `pnpm-lock.yaml` lockfile, a `catalog/` placeholder and root scripts for linting, type-checking, testing, formatting and Docker operations.
 - Development tooling: strict TypeScript base options in `tsconfig.base.json` with per-package configs, an ESLint 10 flat configuration covering TypeScript, JSON and CSS with Prettier violations reported as errors, Prettier configuration and ignore rules, and a Vitest 5 configuration that aliases workspace dependencies, React and mocked modules so tests resolve from the root `tests/` directory.
 - Discord bot skeleton (`apps/discordBot`): mandatory `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` validation with `NODE_ENV` defaulting to `production`, a discord.js v14 client with the Guilds, MessageContent, GuildMembers, GuildMessages and DirectMessages intents, typed interaction contracts, and a recursive loader for commands, events, buttons, select menus and modals that validates module shapes and cache-busts dynamic imports. Handlers are kept in collections on the shared client, with graceful SIGINT/SIGTERM shutdown; no `interactionCreate` dispatcher or slash-command REST registration exists yet.
-- Website scaffold (`apps/site`): a Next.js 16, React 19 and Tailwind CSS 4 application using Turbopack with `cacheComponents` and `partialPrefetching`, Geist fonts and Veyra metadata in the root layout, a placeholder landing page at `/`, and a dependency-free `/api/health` endpoint returning `{ "ok": true }` for the Compose healthcheck. The account screens and `/api/auth/*` routes were added later and are recorded under `[Unreleased]`.
+- Website scaffold (`apps/site`): a Next.js 16, React 19 and Tailwind CSS 4 application using Turbopack with `cacheComponents` and `partialPrefetching`, Geist fonts and Veyra metadata in the root layout, a placeholder landing page at `/`, and a dependency-free `/api/health` endpoint returning `{ "ok": true }` for the Compose healthcheck. The account screens and `/api/auth/*` routes were added later and then removed; see `[Unreleased]`.
 - Shared package (`shared`): a winston-backed `logger` facade with a colourised console transport, a daily rotating `logs/app-<date>.log` file for warn/error records with seven-day retention, and debug output enabled only when `NODE_ENV=development` at import time.
-- Database package (`database`): a Prisma 7 data layer with `@prisma/adapter-pg`, a `DATABASE_CONNECTION_STRING` guard and PostgreSQL client singleton, a barrel re-exporting the generated client and `PrismaPg` (the lazy `prisma` singleton came later), models for users, bots and categories, bot-add and developer-authorization requests, tickets and ticket messages, reviews, warnings and private test categories/channels with their enums, and an initial migration. Both applications declare the package as a dependency; at this point no application imported it (the site's auth routes, added later, now do).
+- Database package (`database`): a Prisma 7 data layer with `@prisma/adapter-pg`, a `DATABASE_CONNECTION_STRING` guard and PostgreSQL client singleton, a barrel re-exporting the generated client and `PrismaPg` (the lazy `prisma` singleton came later), models for users, bots and categories, bot-add and developer-authorization requests, tickets and ticket messages, reviews, warnings and private test categories/channels with their enums, and an initial migration. Both applications declare the package as a dependency; the auth routes that later imported it were removed on 2026-11-28, so no application imports it today.
 - Bot submission standard: the Veyra Bot Metadata Specification 1.0 (`docs/specifications/bot-metadata.md`), the matching `veyra.json` JSON Schema (Draft 2020-12) in `schemas/`, the Veyra Bot Standard (VBS 1.0.0) with templates for `global_settings.json`, `.env.example`, `Dockerfile`, README and license, and `docs/ADDING_BOTS.md`.
 - Documentation: a `docs/` index and guides for getting started, architecture, modules and API reference, the data model, configuration, development workflow, testing and deployment, plus a brand-identity and design-system section covering logo usage, tokens, components, layouts and accessibility.
-- Test suite (`tests/`): 17 root-level Vitest files at that point (32 in the current working tree) covering bot configuration, loader, client, shutdown and boot, site health route, layout, page and Next configuration, database environment, client setup, barrel exports and Prisma configuration, the shared logger and exports, and Ajv validation of the `veyra.json` schema, with loader fixtures and shared resolution aliases.
+- Test suite (`tests/`): 17 root-level Vitest files at that point (38 in the current working tree, including `tests/apps/api/` and `tests/nginx/`) covering bot configuration, loader, client, shutdown and boot, site health route, layout, page and Next configuration, database environment, client setup, barrel exports and Prisma configuration, the shared logger and exports, and Ajv validation of the `veyra.json` schema, with loader fixtures and shared resolution aliases.
 - CI and Git automation: a GitHub Actions workflow triggered by pushes to `main` and pull requests that installs with `--frozen-lockfile` and runs lint, typecheck, `pnpm -r build` and tests, plus Husky `pre-commit` (lint-staged) and `pre-push` (typecheck and test) hooks.
-- Deployment configuration: multi-stage Docker images for the site and bot, an nginx image, a Compose stack with PostgreSQL 18, site, nginx and bot services with healthchecks and required environment variables, an active HTTP reverse proxy with WebSocket upgrade handling, and documentation for the still-commented HTTPS block and the gitignored TLS certificate pair.
+- Deployment configuration: multi-stage Docker images for the site and bot, an nginx image, a Compose stack with PostgreSQL 18, `migrate`, `api`, site, nginx and bot services with healthchecks and required environment variables, an HTTP reverse proxy with WebSocket upgrade handling, an HTTP-to-HTTPS redirect on port 80, an active TLS listener on 443, and documentation for the gitignored TLS certificate pair.
 
 ### Security
 
