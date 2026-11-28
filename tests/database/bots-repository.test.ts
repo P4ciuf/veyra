@@ -75,15 +75,11 @@ describe("catalog bot writes", () => {
     await createBot({
       name: "Helper",
       categoryName: "moderation",
-      version: "1.0.0",
-      filePath: "bots/helper/1.0.0.zip",
     });
 
     expect(mocks.bot.create).toHaveBeenCalledWith({
       data: {
         name: "Helper",
-        version: "1.0.0",
-        filePath: "bots/helper/1.0.0.zip",
         category: { connect: { name: "moderation" } },
       },
     });
@@ -95,26 +91,26 @@ describe("catalog bot writes", () => {
     await createBotVersion({
       botId: "bot-1",
       version: "1.1.0",
-      filePath: "bots/helper/1.1.0.zip",
+      repositoryUrl: "https://github.com/example/helper",
     });
 
     expect(mocks.botVersion.create).toHaveBeenCalledWith({
       data: {
         version: "1.1.0",
-        filePath: "bots/helper/1.1.0.zip",
+        repositoryUrl: "https://github.com/example/helper",
         bot: { connect: { id: "bot-1" } },
       },
     });
   });
 
   it("forwards the editable bot fields to Prisma", async () => {
-    mocks.bot.update.mockResolvedValue({ id: "bot-1", version: "2.0.0" });
+    mocks.bot.update.mockResolvedValue({ id: "bot-1", name: "Renamed Helper" });
 
-    await updateBot({ id: "bot-1" }, { version: "2.0.0" });
+    await updateBot({ id: "bot-1" }, { name: "Renamed Helper" });
 
     expect(mocks.bot.update).toHaveBeenCalledWith({
       where: { id: "bot-1" },
-      data: { version: "2.0.0" },
+      data: { name: "Renamed Helper" },
     });
   });
 });

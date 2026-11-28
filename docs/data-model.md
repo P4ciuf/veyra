@@ -347,10 +347,6 @@ Seven migrations are present in `packages/database/prisma/migrations/`:
   publication flow and the distribution service are still to be implemented. `Bot`
   has no version or artifact path; releases live in `BotVersion` with
   `repositoryUrl`, and no publication flow maintains them yet.
-- `packages/database/src/types/bots.ts` and `src/repository/bots.ts` still pick
-  `version`/`filePath`/`changelog` from the generated client, which the last
-  migration removed. They compile only against a stale generated client and need
-  a code change plus client regeneration before the package is used.
 - `Reviews` has no bot relation.
 - The lowercase `botAddRequest` and plural `Reviews` identifiers are historical and
   are kept to avoid rename-only migrations.

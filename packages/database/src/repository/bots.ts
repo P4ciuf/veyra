@@ -30,9 +30,8 @@ async function createBotCategory(data: CreateBotCategory): Promise<BotCategory> 
 /**
  * Creates a catalog bot and connects it to an existing category by name.
  *
- * The `version` and `filePath` picks come from the generated client in use;
- * the current schema keeps release data on `BotVersion`. Use
- * {@link createBotVersion} to add independently addressable releases.
+ * Release metadata lives on `BotVersion`; use {@link createBotVersion} to add
+ * independently addressable releases with their repository URL.
  *
  * @param data - Bot attributes plus the unique name of its category
  * @returns The inserted bot

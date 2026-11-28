@@ -145,9 +145,10 @@ file. The summaries are grounded in the diff against `cef5e94`: new API service,
 workspace move to `apps/*` and `packages/*`, removal of the site's auth API,
 destructive Prisma migration, bot loader/Dockerfile updates and typed database
 repositories. The baseline changesets are consumed and must not be recreated.
-One known follow-up is recorded in `packages/database/CHANGELOG.md`: the code
-still references fields removed by the migration, so typecheck and build fail
-until that drift is fixed.
+`packages/database/CHANGELOG.md` records a follow-up from the baseline release:
+the catalog-bot input types still referenced fields removed by the migration.
+That drift was later corrected and is tracked by a new patch changeset; the
+generated entry is kept as-is because generated changelogs are not hand-edited.
 
 ## Agent skills
 

@@ -96,10 +96,10 @@ pnpm run test
 
 `typecheck` covers the bot, `apps/api`, `packages/shared`, `packages/database`, the
 root-level `tests/` directory and `apps/site`; lint covers the whole repository.
-Lint and the tests pass on a fresh checkout. `typecheck` currently fails in
-`packages/database`: `src/types/bots.ts` and `src/repository/bots.ts` still pick
-`version`/`filePath`/`changelog`, which migration `20261128120000` removed in
-favour of `BotVersion.repositoryUrl`. The `!important` declarations in
+The tests, `typecheck` and `pnpm -r build` pass on a fresh checkout; the catalog-bot
+input types use `BotVersion.repositoryUrl` as required by migration `20261128120000`.
+Lint passes on tracked files but flags the untracked, gitignored
+`.opencode/package-lock.json` when present. The `!important` declarations in
 `docs/brand-identity/tokens/tokens.css` are intentional and exempted by the ESLint
 configuration. See [Testing](./testing.md) for the test inventory and coverage caveats.
 

@@ -347,9 +347,9 @@ per bot and `repositoryUrl` holds the public source URL, while `Bot` keeps only
 its name and category relation. `Distribution.userId` is nullable, so a package
 can exist without a site owner. `Warn` has a single `User` relation
 (`warnAddByUser`); `warnedDiscordUserId` is a plain Discord id with no foreign
-key. Note that the repository input types still `Pick` the older
-`version`/`filePath`/`changelog` fields from the generated client; see the
-migration notes in [Data model and storage](./data-model.md).
+key. The repository input types pick the current `name`, `version` and
+`repositoryUrl` fields from the generated client; see the migration notes in
+[Data model and storage](./data-model.md).
 
 The companion `src/types/` modules define the public inputs and results with
 `Pick`/`Omit` over the generated model and Prisma input types, and

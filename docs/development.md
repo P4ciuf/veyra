@@ -191,11 +191,11 @@ convention. Keep comments and docs in sync with the code in the same change.
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-Lint and the 38-file test suite pass. `typecheck` and `pnpm -r build` currently
-fail in `packages/database`: `src/types/bots.ts` and `src/repository/bots.ts` still
-reference `version`/`filePath`/`changelog` removed by migration `20261128120000`,
-which added `BotVersion.repositoryUrl`. See the "Known gaps" section of
-[Data model and storage](./data-model.md#known-gaps-in-the-model). The
+The 38-file test suite, `typecheck` and `pnpm -r build` pass. Lint passes on tracked
+files but reports `json/no-empty-keys` for the untracked, gitignored
+`.opencode/package-lock.json` when that local tool artifact is present. The catalog-bot
+input types were aligned with `BotVersion.repositoryUrl` after the destructive
+migration `20261128120000`. The
 `prefers-reduced-motion` block in `docs/brand-identity/tokens/tokens.css` uses
 `!important` deliberately; the `css/no-important` rule is disabled in
 `eslint.config.mjs`.
