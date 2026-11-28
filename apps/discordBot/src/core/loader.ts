@@ -20,7 +20,7 @@ export class Loaders {
   private loadCounts = {
     buttons: 0,
     commands: 0,
-    // Reserved for the legacy text-command loader; no loader increments it yet.
+    // Reserved counter that no loader increments yet.
     messageCommands: 0,
     events: 0,
     menus: 0,
@@ -135,6 +135,8 @@ export class Loaders {
   private async importModule(filePath: string): Promise<any> {
     const absolutePath = path.resolve(filePath);
 
+    // Build a file URL for dynamic import: Windows paths need backslashes converted
+    // to forward slashes and a third slash before the drive letter.
     const fileUrl =
       process.platform === "win32"
         ? `file:///${absolutePath.replace(/\\/g, "/")}`

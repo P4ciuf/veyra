@@ -10,7 +10,7 @@ import type { Interaction } from "discord.js";
 import { dispatchInteraction } from "../core/dispatcher.js";
 import type { Event } from "../types/interactions.js";
 
-/** Forwards every `interactionCreate` payload to the central dispatcher. */
+/** Forwards Discord interactions to the central dispatcher. */
 const interactionCreate: Event = {
   /** Gateway event name subscribed by the loader. */
   name: "interactionCreate",

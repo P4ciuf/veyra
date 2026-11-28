@@ -2,13 +2,14 @@
  * Tests for the auto-loaded `interactionCreate` event module.
  *
  * The module is the bridge between the loader's event subscription and the
- * dispatcher, so the dispatcher is mocked here: the test only checks that real
- * interaction-like payloads are forwarded and that unrelated gateway arguments
- * are ignored.
+ * dispatcher, so the dispatcher is mocked here: the suite pins the exported event
+ * name, the forwarding of interaction-like payloads, the ignoring of unrelated
+ * gateway arguments and that execution awaits the dispatcher before resolving.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Interaction } from "discord.js";
 
+/** Dispatcher spy shared between the `vi.mock` factory and the assertions. */
 const mocks = vi.hoisted(() => ({ dispatch: vi.fn<() => Promise<void>>() }));
 
 vi.mock("../../../../apps/discordBot/src/core/dispatcher.js", () => ({

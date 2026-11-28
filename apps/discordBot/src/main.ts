@@ -39,7 +39,6 @@ if (!ENV.clientId || !ENV.token) {
   }
 })();
 
-// Graceful stop for Ctrl-C (SIGINT) and container stops (SIGTERM).
 /** Handles Ctrl-C: logs the signal and destroys the Discord client. */
 process.on("SIGINT", async () => {
   logger.info("SIGINT");

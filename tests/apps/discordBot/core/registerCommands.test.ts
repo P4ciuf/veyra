@@ -14,6 +14,7 @@ import { registerCommands } from "../../../../apps/discordBot/src/core/registerC
 import type { Command } from "../../../../apps/discordBot/src/types/interactions.js";
 import { logger } from "shared";
 
+/** Mutable ENV snapshot shared between the `vi.mock` factory and the tests. */
 const mocks = vi.hoisted(() => ({
   env: {
     token: undefined as string | undefined,
