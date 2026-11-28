@@ -1,12 +1,4 @@
 import { defineConfig } from "@prisma/config";
-import dotenv from "dotenv";
-
-// The Prisma 7 CLI loads this file with the package directory as cwd (the
-// package scripts in `database/package.json` all run `prisma` from here), so
-// the relative ".env" resolves to `database/.env`. This is separate from the
-// application runtime: the host application's dotenv call in `src/env.ts`
-// loads the `.env` of the process cwd instead.
-dotenv.config({ path: ".env" });
 
 /**
  * Prisma CLI configuration for the `database` package.

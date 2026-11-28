@@ -1,0 +1,51 @@
+/// A support ticket backed by a Discord channel.
+model Ticket {
+  id               String @id @default(cuid())
+  /// Unique Discord channel backing this ticket.
+  discordChannelId String @unique
+
+  /// Optional reporter; references User.discordId and is set to NULL when that user is deleted.
+  discordUserId String?
+  type          TicketType
+  reason        String
+  status        TicketStatus @default(PENDING)
+
+  user     User?           @relation(fields: [discordUserId], references: [discordId])
+  messages TicketMessage[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  /// Closure timestamp; null while the ticket is open (status is not enforced by the schema).
+  closedAt  DateTime?
+}
+
+/// Categories used to route support tickets.
+enum TicketType {
+  GENERAL_SUPPORT
+  REPORT_BUG
+  REPORT_USER
+  OTHER
+}
+
+/// Lifecycle of a support ticket.
+enum TicketStatus {
+  PENDING
+  PROGRESS
+  CLOSED
+}
+
+/// A message posted inside a support ticket.
+model TicketMessage {
+  id            String @id @default(cuid())
+  /// Owning ticket; deleting the ticket cascades to its messages.
+  ticketId      String
+  discordUserId String
+
+  content String
+
+  user   User?  @relation(fields: [discordUserId], references: [discordId])
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt()
+}

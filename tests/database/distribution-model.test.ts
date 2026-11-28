@@ -39,21 +39,20 @@ function modelBlock(source: string, name: string): string {
 }
 
 /** Prisma schema of the catalog bots, including `BotVersion`. */
-const botsSchema = read("../../database/prisma/schema/bots.prisma");
+const botsSchema = read("../../packages/database/prisma/schema/bots.prisma");
 /** Prisma schema of the generated packages. */
-const distributionSchema = read("../../database/prisma/schema/distribution.prisma");
+const distributionSchema = read("../../packages/database/prisma/schema/distribution.prisma");
 /** Prisma schema of the platform user. */
-const userSchema = read("../../database/prisma/schema/user.prisma");
+const userSchema = read("../../packages/database/prisma/schema/user.prisma");
 /** SQL that adds both tables to an existing database. */
 const migration = read(
-  "../../database/prisma/migrations/20261127130000_add_distributions_and_bot_versions/migration.sql",
+  "../../packages/database/prisma/migrations/20261127130000_add_distributions_and_bot_versions/migration.sql",
 );
 
 describe("bot version and distribution data model", () => {
-  it("keeps the existing Bot.version while adding independent version history", () => {
+  it("adds independent version and distribution history to the catalog bot", () => {
     const bot = modelBlock(botsSchema, "Bot");
 
-    expect(bot).toMatch(/^\s{2}version\s+String/m);
     expect(bot).toContain("versions      BotVersion[]");
     expect(bot).toContain("distributions Distribution[]");
     expect(bot).not.toContain("publishedAt");
@@ -64,8 +63,7 @@ describe("bot version and distribution data model", () => {
 
     expect(botVersion).toContain("botId     String");
     expect(botVersion).toContain("version   String");
-    expect(botVersion).toContain("filePath  String");
-    expect(botVersion).toContain("changelog String?");
+    expect(botVersion).toContain("repositoryUrl  String");
     expect(botVersion).toContain("@@unique([botId, version])");
     expect(botVersion).toMatch(
       /bot\s+Bot\s+@relation\(fields: \[botId\], references: \[id\], onDelete: Cascade\)/,
@@ -78,7 +76,7 @@ describe("bot version and distribution data model", () => {
 
     expect(distribution).toMatch(/\n\s{2}botId\s+String\n/);
     expect(distribution).toMatch(/\n\s{2}versionId\s+String\n/);
-    expect(distribution).toMatch(/\n\s{2}userId\s+String\n/);
+    expect(distribution).toMatch(/\n\s{2}userId\s+String\?\n/);
     expect(distribution).toMatch(/\n\s{2}displayName\s+String\?\n/);
     expect(distribution).toMatch(/\n\s{2}description\s+String\?\n/);
     expect(distribution).toMatch(/\n\s{2}packagePath\s+String\n/);
@@ -89,12 +87,12 @@ describe("bot version and distribution data model", () => {
     expect(distribution).toContain("@@index([expiresAt])");
   });
 
-  it("links distributions to a site user by id and preserves version history on delete", () => {
+  it("optionally links distributions to a site user by id and preserves version history on delete", () => {
     const distribution = modelBlock(distributionSchema, "Distribution");
     const user = modelBlock(userSchema, "User");
 
     expect(distribution).toMatch(
-      /user\s+User\s+@relation\(fields: \[userId\], references: \[id\], onDelete: Cascade\)/,
+      /user\s+User\?\s+@relation\(fields: \[userId\], references: \[id\], onDelete: Cascade\)/,
     );
     expect(distribution).toMatch(
       /version\s+BotVersion\s+@relation\(fields: \[versionId\], references: \[id\], onDelete: Restrict\)/,

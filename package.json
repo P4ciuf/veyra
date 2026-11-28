@@ -1,22 +1,28 @@
 {
   "name": "veyra",
+  "version": "1.0.0",
   "private": true,
   "description": "Veyra is a free and open-source platform for discovering, testing, and distributing open-source Discord bots through an official Discord server and website",
   "scripts": {
     "prepare": "husky",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc -p apps/discordBot --noEmit && tsc -p shared --noEmit && tsc -p tests --noEmit && tsc -p apps/site --noEmit",
+    "typecheck": "tsc -p apps/discordBot --noEmit && tsc -p apps/api --noEmit && tsc -p packages/shared --noEmit && tsc -p packages/database --noEmit && tsc -p tests --noEmit && tsc -p apps/site --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "changeset": "changeset",
+    "changeset:status": "changeset status",
+    "version": "changeset version && pnpm install --lockfile-only --ignore-scripts",
+    "release": "changeset git-tag",
+    "release:publish": "pnpm -r build && changeset publish",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
     "docker:build": "docker compose build",
     "docker:recreate": "docker compose down && docker compose build --no-cache && docker compose up -d",
-    "clear:win": "powershell -NoProfile -Command \"$ErrorActionPreference='SilentlyContinue'; Get-ChildItem -Path . -Directory -Recurse -Force | Where-Object { $_.Name -in @('node_modules','dist','logs') } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }\"",
-    "clear": "bash -c \"find . -type d \\( -name node_modules -o -name dist -o -name logs \\) -prune -exec rm -rf {} + 2>/dev/null || true\"",
-    "clear:mac": "find . -type d \\( -name node_modules -o -name dist -o -name logs \\) -prune -exec rm -rf {} + 2>/dev/null || true"
+    "clear:win": "powershell -NoProfile -Command \"$ErrorActionPreference='SilentlyContinue'; Get-ChildItem -Path . -Directory -Recurse -Force | Where-Object { $_.Name -in @('node_modules','dist','logs') } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }; Get-ChildItem -Path . -Filter 'tsconfig.tsbuildinfo' -File -Recurse -Force | Remove-Item -Force -ErrorAction SilentlyContinue\"",
+    "clear": "bash -c \"find . -type d \\( -name node_modules -o -name dist -o -name logs \\) -prune -exec rm -rf {} + 2>/dev/null || true; find . -type f -name 'tsconfig.tsbuildinfo' -delete 2>/dev/null || true\"",
+    "clear:mac": "find . -type d \\( -name node_modules -o -name dist -o -name logs \\) -prune -exec rm -rf {} + 2>/dev/null || true; find . -type f -name 'tsconfig.tsbuildinfo' -delete 2>/dev/null || true"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,mts,cts,tsx}": [
@@ -38,6 +44,8 @@
   },
   "type": "module",
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/cli": "^3.1.0",
     "@eslint/css": "2.0.1",
     "@eslint/js": "10.0.1",
     "@eslint/json": "2.1.1",

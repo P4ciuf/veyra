@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { logger } from "shared";
-import { logger as loggerFromUtils } from "../../shared/src/utils/logger.js";
+import { logger as loggerFromUtils } from "../../packages/shared/src/utils/logger.js";
 
 describe("shared entry point", () => {
   it("re-exports the winston-backed logger singleton from utils/logger", () => {

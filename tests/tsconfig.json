@@ -13,11 +13,15 @@
     // rejects JSX syntax in `.tsx` test files. The runtime transform is done
     // by `@vitejs/plugin-react` in `vitest.config.js`; this only affects types.
     "jsx": "react-jsx",
+    // The API tests import decorated Nest sources; match apps/api's decorator
+    // semantics so TypeScript does not apply the stage-3 decorator signature.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
     "paths": {
       // Site sources use @/* through their own tsconfig; mirror it here so
       // component tests can typecheck imports from those modules.
       "@/*": ["../apps/site/src/*"],
-      "shared": ["../shared/src/index.ts"],
+      "shared": ["../packages/shared/src/index.ts"],
       "discord.js": ["../apps/discordBot/node_modules/discord.js/typings/index.d.mts"],
       // React lives in the `site` workspace package; map the types to its
       // installed `@types/*` copies so JSX and component types resolve.
@@ -25,8 +29,8 @@
       "react/jsx-runtime": ["../apps/site/node_modules/@types/react/jsx-runtime.d.ts"],
       "react-dom": ["../apps/site/node_modules/@types/react-dom"],
       "react-dom/client": ["../apps/site/node_modules/@types/react-dom/client.d.ts"],
-      "next-auth": ["../apps/site/node_modules/next-auth"],
-      "next-auth/*": ["../apps/site/node_modules/next-auth/*"]
+      // Nest packages live in the `api` workspace package, not at the root.
+      "@nestjs/*": ["../apps/api/node_modules/@nestjs/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],

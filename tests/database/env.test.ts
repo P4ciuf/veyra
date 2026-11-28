@@ -6,28 +6,18 @@
  * specifier must be a literal string: variable specifiers bypass the Vite
  * resolver and cannot map the `.js` extension onto the `.ts` source.
  *
- * `env.ts` calls `dotenv.config()` at import time, which reads a real `.env`
- * file from the process cwd. Mocking dotenv removes that filesystem
- * dependency so these assertions only see the process environment arranged by
- * each test (the same isolation strategy as the bot's `config/env` suite).
+ * `env.ts` only snapshots `process.env`, so no filesystem or dotenv boundary
+ * needs mocking: each test arranges the environment and re-imports the module.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Spy kept outside the factory (hoisted) so tests can assert the call.
-const dotenvMocks = vi.hoisted(() => ({
-  config: vi.fn<() => { parsed?: unknown }>(),
-}));
-
-vi.mock("dotenv", () => ({ default: { config: dotenvMocks.config } }));
-
 /** Imports the module under test through the Vite resolver (`.js` → `.ts`). */
-const importEnv = (): Promise<typeof import("../../database/src/env.js")> =>
-  import("../../database/src/env.js");
+const importEnv = (): Promise<typeof import("../../packages/database/src/env.js")> =>
+  import("../../packages/database/src/env.js");
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
-  dotenvMocks.config.mockClear();
 });
 
 describe("ENV", () => {
@@ -54,11 +44,12 @@ describe("ENV", () => {
     }
   });
 
-  it("loads .env files through dotenv at import time", async () => {
+  it("snapshots the connection string at import time", async () => {
     vi.stubEnv("DATABASE_CONNECTION_STRING", "postgres://user:password@localhost:5432/veyra");
 
-    await importEnv();
+    const { ENV } = await importEnv();
+    vi.stubEnv("DATABASE_CONNECTION_STRING", "postgres://other@localhost:5432/other");
 
-    expect(dotenvMocks.config).toHaveBeenCalledTimes(1);
+    expect(ENV.databaseUrl).toBe("postgres://user:password@localhost:5432/veyra");
   });
 });

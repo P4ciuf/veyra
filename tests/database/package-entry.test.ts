@@ -47,17 +47,17 @@ function readJson<T>(relativePath: string): T {
 
 /** `database/package.json`, read fresh for every assertion. */
 const readDatabaseManifest = (): PackageManifest =>
-  readJson<PackageManifest>("../../database/package.json");
+  readJson<PackageManifest>("../../packages/database/package.json");
 
 /** `shared/package.json`, read fresh for every assertion. */
 const readSharedManifest = (): PackageManifest =>
-  readJson<PackageManifest>("../../shared/package.json");
+  readJson<PackageManifest>("../../packages/shared/package.json");
 
 describe("database package entry point", () => {
   it("builds with tsconfig.build.json, which emits a flat dist from src only", () => {
     const manifest = readDatabaseManifest();
-    const tsconfig = readJson<BuildTsconfig>("../../database/tsconfig.build.json");
-    const baseConfig = readJson<BuildTsconfig>("../../database/tsconfig.json");
+    const tsconfig = readJson<BuildTsconfig>("../../packages/database/tsconfig.build.json");
+    const baseConfig = readJson<BuildTsconfig>("../../packages/database/tsconfig.json");
 
     expect(manifest.scripts?.build).toContain("tsconfig.build.json");
     expect(tsconfig.compilerOptions.rootDir).toBe("src");

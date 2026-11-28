@@ -26,11 +26,11 @@ vi.mock("@prisma/client", () => ({ PrismaClient: mocks.PrismaClient }));
 
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
 
-vi.mock("../../database/src/env.js", () => ({ ENV: mocks.env }));
+vi.mock("../../packages/database/src/env.js", () => ({ ENV: mocks.env }));
 
 /** Imports the module under test through the Vite resolver (`.js` → `.ts`). */
-const importSetup = (): Promise<typeof import("../../database/src/setup.js")> =>
-  import("../../database/src/setup.js");
+const importSetup = (): Promise<typeof import("../../packages/database/src/setup.js")> =>
+  import("../../packages/database/src/setup.js");
 
 /** Connection string used by the tests that exercise a successful setup. */
 const url = "postgres://user:password@localhost:5432/veyra";

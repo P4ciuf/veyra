@@ -1,7 +1,7 @@
 packages:
+  - "."
   - "apps/*"
-  - "shared"
-  - "database"
+  - "packages/*"
 injectWorkspacePackages: true
 
 allowBuilds:

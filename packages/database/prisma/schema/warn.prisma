@@ -1,0 +1,18 @@
+/// A moderation warning issued by one user against another.
+/// Only the issuer is a live relation (`warnAddByUser`): `warnedDiscordUserId`
+/// is a plain Discord id because its former foreign key was dropped, so the
+/// warned user is not enforced by the database.
+model Warn {
+  id Int @id @default(autoincrement())
+
+  /// Discord id of the warned user; no User relation and no database-level integrity check.
+  warnedDiscordUserId    String
+  warnAddByDiscordUserId String
+  reason                 String
+
+  /// Staff member who issued the warning; references User.discordId with ON DELETE RESTRICT.
+  warnAddByUser User @relation(fields: [warnAddByDiscordUserId], references: [discordId])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

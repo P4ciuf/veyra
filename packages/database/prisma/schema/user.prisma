@@ -1,0 +1,53 @@
+/// A platform user, optionally linked to a Discord account.
+/// `discordId` is nullable so a record can exist before the Discord link is
+/// established; relations that require a Discord id point at it. `emailVerified`
+/// and `image` were written by the retired NextAuth adapter when it created a
+/// user from an OAuth profile, while the platform-specific `avatarUrl` mirrors
+/// `image` for the existing site conventions.
+model User {
+  id        String  @id @default(cuid())
+  /// Nullable Discord snowflake id used as the foreign key by tickets, reviews, warns and requests.
+  discordId String? @unique
+
+  username   String
+  avatarHash String?
+  avatarUrl  String?
+
+  /// Unique, required login email; changing it resets emailVerified to null.
+  email         String    @unique
+  /// Email-verification timestamp from the retired NextAuth flow; reset to null whenever the email changes.
+  emailVerified DateTime?
+  /// Avatar URL originally written from the OAuth provider profile; no current code writes it after the site auth was removed.
+  image         String?
+  /// Argon2 password hash; required for every user, including those without a Discord id.
+  passwordHash  String
+
+  authorizedDeveloper Boolean   @default(false)
+  role                UserRoles @default(USER)
+
+  tickets               Ticket[]
+  ticketMessages        TicketMessage[]
+  reviews               Reviews[]
+  addBotRequests        botAddRequest[]
+  AuthorizationRequests AuthorizationRequest[]
+  addWarns              Warn[]
+  /// OAuth identities linked to this user (one row per provider account id).
+  accounts              Account[]
+  /// Adapter-owned database sessions; unused because the site auth was removed, kept for adapter parity.
+  sessions              Session[]
+  /// Packages generated for this user; the only distribution link uses `User.id`,
+  /// which exists for email/password users that have no Discord id.
+  distributions         Distribution[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Platform roles; `ADMIN` and `STAFF` are staff roles, while
+/// `AUTHORIZED_DEVELOPER` grants bot publishing rights.
+enum UserRoles {
+  ADMIN
+  STAFF
+  AUTHORIZED_DEVELOPER
+  USER
+}

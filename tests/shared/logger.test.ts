@@ -31,8 +31,8 @@ import type { MockInstance } from "vitest";
  *
  * @returns The freshly evaluated module (after `vi.resetModules()`).
  */
-const importLogger = (): Promise<typeof import("../../shared/src/utils/logger.js")> =>
-  import("../../shared/src/utils/logger.js");
+const importLogger = (): Promise<typeof import("../../packages/shared/src/utils/logger.js")> =>
+  import("../../packages/shared/src/utils/logger.js");
 
 /** Node's console may carry a private stream object, distinct from process.stdout. */
 interface ConsoleWithStdout {
