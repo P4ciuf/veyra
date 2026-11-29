@@ -1,5 +1,5 @@
 /**
- * Tests for `apps/api/src/app.module.ts`.
+ * Tests for `apps/server/src/app.module.ts`.
  *
  * The module is declaration-only wiring, so the Nest decorators and the three
  * framework modules it composes are replaced with recorders: the assertions pin
@@ -57,10 +57,14 @@ vi.mock("@nestjs/observe", () => ({
   }),
 }));
 
-import { AppController } from "../../../apps/api/src/app.controller.js";
-import { AppModule, ObserveInstrument, ObserveModule } from "../../../apps/api/src/app.module.js";
-import { AppService } from "../../../apps/api/src/app.service.js";
-import { validateEnvironment } from "../../../apps/api/src/config/environment.js";
+import { AppController } from "../../../apps/server/src/app.controller.js";
+import {
+  AppModule,
+  ObserveInstrument,
+  ObserveModule,
+} from "../../../apps/server/src/app.module.js";
+import { AppService } from "../../../apps/server/src/app.service.js";
+import { validateEnvironment } from "../../../apps/server/src/config/environment.js";
 
 /** Signature of the factory recorded by `ObserveModule.forRootAsync`. */
 type ObserveFactory = (config: {

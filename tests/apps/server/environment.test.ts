@@ -1,11 +1,11 @@
 /**
- * Tests for the API environment schema in `apps/api/src/config/environment.ts`.
+ * Tests for the server environment schema in `apps/server/src/config/environment.ts`.
  *
  * The validator is a pure function, so no environment stubs or module mocks are
  * needed: each test passes a raw configuration object and asserts the result.
  */
 import { describe, expect, it } from "vitest";
-import { validateEnvironment } from "../../../apps/api/src/config/environment.js";
+import { validateEnvironment } from "../../../apps/server/src/config/environment.js";
 
 describe("validateEnvironment", () => {
   it("applies production-safe defaults", () => {

@@ -63,10 +63,10 @@ const databaseArgon2 = fileURLToPath(
   new URL("./packages/database/node_modules/argon2/argon2.cjs", import.meta.url),
 );
 
-// The NestJS packages belong to the `api` workspace package, so the root-level
-// API tests cannot resolve bare `@nestjs/*` specifiers without this alias. The
+// The NestJS packages belong to the `server` workspace package, so the root-level
+// server tests cannot resolve bare `@nestjs/*` specifiers without this alias. The
 // same mapping is used by `vi.mock` and by the sources, binding both to one id.
-const apiNest = fileURLToPath(new URL("./apps/api/node_modules/@nestjs", import.meta.url));
+const serverNest = fileURLToPath(new URL("./apps/server/node_modules/@nestjs", import.meta.url));
 
 export default defineConfig({
   // Enables the automatic JSX runtime for `.tsx` sources. The site's tsconfig
@@ -87,7 +87,7 @@ export default defineConfig({
       { find: /^react-dom\/(.*)$/, replacement: `${siteReactDom}/$1` },
       { find: /^next\/font\/google$/, replacement: nextFontGoogle },
       { find: /^argon2$/, replacement: databaseArgon2 },
-      { find: /^@nestjs\/(.*)$/, replacement: `${apiNest}/$1` },
+      { find: /^@nestjs\/(.*)$/, replacement: `${serverNest}/$1` },
       { find: /^@\//, replacement: `${siteSource}/` },
     ],
   },

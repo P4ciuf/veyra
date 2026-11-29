@@ -1,5 +1,5 @@
 /**
- * Tests for `apps/api/src/main.ts`.
+ * Tests for `apps/server/src/main.ts`.
  *
  * The entrypoint executes `bootstrap()` with a top-level `await` at import time,
  * so each test re-imports it after `vi.resetModules()` and arranges mocked Nest
@@ -32,16 +32,16 @@ vi.mock("@nestjs/core", () => ({ NestFactory: { create: mocks.create } }));
 
 vi.mock("@nestjs/config", () => ({ ConfigService: mocks.configService }));
 
-vi.mock("../../../apps/api/src/app.module.js", () => ({
+vi.mock("../../../apps/server/src/app.module.js", () => ({
   AppModule: mocks.appModule,
   ObserveInstrument: mocks.observeInstrument,
 }));
 
 /** Imports the entrypoint under test through the Vite resolver (`.js` → `.ts`). */
-const importMain = (): Promise<typeof import("../../../apps/api/src/main.js")> =>
-  import("../../../apps/api/src/main.js");
+const importMain = (): Promise<typeof import("../../../apps/server/src/main.js")> =>
+  import("../../../apps/server/src/main.js");
 
-describe("API bootstrap", () => {
+describe("server bootstrap", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();

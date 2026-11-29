@@ -1,5 +1,5 @@
 /**
- * Tests for `apps/api/src/app.controller.ts`.
+ * Tests for `apps/server/src/app.controller.ts`.
  *
  * The controller's only responsibility is to delegate to `AppService`, so the
  * service is replaced by a stub and the framework decorators are no-ops. This
@@ -15,8 +15,8 @@ vi.mock("@nestjs/common", () => ({
   Injectable: () => (target: unknown) => target,
 }));
 
-import { AppController } from "../../../apps/api/src/app.controller.js";
-import type { AppService } from "../../../apps/api/src/app.service.js";
+import { AppController } from "../../../apps/server/src/app.controller.js";
+import type { AppService } from "../../../apps/server/src/app.service.js";
 
 describe("AppController", () => {
   it("returns the service greeting unchanged", () => {

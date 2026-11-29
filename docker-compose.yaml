@@ -36,18 +36,18 @@ services:
       - veyra-net
     restart: "no"
 
-  api:
+  server:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: apps/server/Dockerfile
       target: runtime
-    container_name: veyra-api
+    container_name: veyra-server
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       HOST: 0.0.0.0
       # The container port is fixed so the nginx upstream always resolves to
-      # the same address; nginx is the only public entry point to the API.
+      # the same address; nginx is the only public entry point to the server.
       PORT: 3001
       DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is not defined in the .env file}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
@@ -104,7 +104,7 @@ services:
     depends_on:
       site:
         condition: service_healthy
-      api:
+      server:
         condition: service_healthy
 
   discord-bot:

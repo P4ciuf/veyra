@@ -9,14 +9,14 @@ WORKDIR /app
 # packages, so their manifests must be present for the frozen install to link
 # them; the root tsconfigs are needed by the TypeScript builds below.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-COPY apps/api/package.json apps/api/nest-cli.json apps/api/tsconfig.json apps/api/tsconfig.build.json ./apps/api/
+COPY apps/server/package.json apps/server/nest-cli.json apps/server/tsconfig.json apps/server/tsconfig.build.json ./apps/server/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/database/package.json ./packages/database/
 
 # Lifecycle scripts need the full sources copied below, so builds are explicit.
 RUN pnpm install --frozen-lockfile --filter api... --ignore-scripts
 
-COPY apps/api/src ./apps/api/src
+COPY apps/server/src ./apps/server/src
 COPY packages/shared ./packages/shared
 COPY packages/database ./packages/database
 

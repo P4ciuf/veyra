@@ -2,11 +2,12 @@
  * Regression tests for the deployment configuration that exposes the API behind
  * the HTTPS reverse proxy.
  *
- * These files are consumed by nginx and Docker Compose rather than by Node, so
- * the tests pin the textual contract instead of booting containers: the TLS
- * listener, the API prefix semantics, the inherited proxy headers and the
- * absence of a plain-HTTP API publication. The end-to-end HTTPS behavior is
- * verified separately with `curl` against a running compose stack.
+ * These files are consumed by nginx, Docker Compose and the build scripts rather
+ * than by Node, so the tests pin the textual contract instead of booting
+ * containers: the TLS listener, the `/api/` prefix semantics, the inherited
+ * proxy headers, the absence of a plain-HTTP API publication, and the source
+ * paths used by `typecheck` and the two application Dockerfiles. The end-to-end
+ * HTTPS behavior is verified separately with `curl` against a running stack.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -47,16 +48,16 @@ describe("nginx HTTPS reverse proxy", () => {
     expect(httpsServer).toMatch(/ssl_protocols\s+TLSv1\.2\s+TLSv1\.3;/);
   });
 
-  it("defines an API upstream on the fixed container port", () => {
-    expect(nginxConf).toMatch(/upstream\s+veyra_api\s*\{[^}]*server\s+api:3001;/);
+  it("defines a server upstream on the fixed container port", () => {
+    expect(nginxConf).toMatch(/upstream\s+veyra_server\s*\{[^}]*server\s+server:3001;/);
     expect(nginxConf).toMatch(/upstream\s+veyra_site\s*\{[^}]*server\s+site:3000;/);
   });
 
-  it("strips the /api/ prefix when proxying to the API upstream", () => {
+  it("strips the /api/ prefix when proxying to the server upstream", () => {
     // The trailing slash on proxy_pass is what replaces the matched /api/
     // location prefix with "/", exposing the API's root route at /api/.
     expect(httpsServer).toMatch(
-      /location\s+\/api\/\s*\{\s*proxy_pass\s+http:\/\/veyra_api\/;\s*\}/,
+      /location\s+\/api\/\s*\{\s*proxy_pass\s+http:\/\/veyra_server\/;\s*\}/,
     );
   });
 
@@ -83,19 +84,55 @@ describe("nginx HTTPS reverse proxy", () => {
   });
 });
 
-describe("compose API publication", () => {
-  /** Text of the `api` service, from its declaration to the next service. */
-  const apiService = between(composeFile, "  api:\n", "  site:\n");
+describe("compose server publication", () => {
+  /** Text of the `server` service, from its declaration to the next service. */
+  const serverService = between(composeFile, "  server:\n", "  site:\n");
 
   /** Text of the `nginx` service, from its declaration to the next service. */
   const nginxService = between(composeFile, "  nginx:\n", "  discord-bot:\n");
 
-  it("keeps the API unpublished on the host and pins its container port", () => {
-    expect(apiService).toContain("PORT: 3001");
-    expect(apiService).not.toMatch(/^\s+ports:/m);
+  it("keeps the server unpublished on the host and pins its container port", () => {
+    expect(serverService).toContain("PORT: 3001");
+    expect(serverService).toContain("dockerfile: apps/server/Dockerfile");
+    expect(serverService).not.toMatch(/^\s+ports:/m);
   });
 
-  it("waits for the API healthcheck before starting nginx", () => {
-    expect(nginxService).toMatch(/depends_on:[\s\S]*api:\s*\n\s*condition: service_healthy/);
+  it("waits for the server healthcheck before starting nginx", () => {
+    expect(nginxService).toMatch(/depends_on:[\s\S]*server:\s*\n\s*condition: service_healthy/);
+  });
+});
+
+/**
+ * Reads a UTF-8 text file relative to the repository root.
+ *
+ * @param relativePath - Path from the repository root
+ * @returns The file contents
+ */
+function readRootFile(relativePath: string): string {
+  return readFileSync(new URL(`../../${relativePath}`, import.meta.url), "utf8");
+}
+
+describe("build configuration paths", () => {
+  it("type-checks apps/server instead of the deleted apps/api", () => {
+    const manifest = JSON.parse(readRootFile("package.json")) as {
+      scripts: Record<string, string>;
+    };
+    const typecheck = manifest.scripts.typecheck ?? "";
+
+    expect(typecheck).toContain("tsc -p apps/server");
+    expect(typecheck).not.toContain("apps/api");
+  });
+
+  it("builds the server image from apps/server sources", () => {
+    const dockerfile = readRootFile("apps/server/Dockerfile");
+
+    expect(dockerfile).toContain("COPY apps/server/src ./apps/server/src");
+    expect(dockerfile).not.toContain("apps/api");
+  });
+
+  it("copies the database workspace into the bot image", () => {
+    const dockerfile = readRootFile("apps/discordBot/Dockerfile");
+
+    expect(dockerfile).toContain("COPY packages/database ./packages/database");
   });
 });

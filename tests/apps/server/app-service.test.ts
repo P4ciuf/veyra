@@ -1,5 +1,5 @@
 /**
- * Tests for `apps/api/src/app.service.ts`.
+ * Tests for `apps/server/src/app.service.ts`.
  *
  * Nest's decorators are framework metadata, not behavior under test: they are
  * replaced with no-ops so no Nest application context, reflector or DI container
@@ -12,7 +12,7 @@ vi.mock("@nestjs/common", () => ({
   Injectable: () => (target: unknown) => target,
 }));
 
-import { AppService } from "../../../apps/api/src/app.service.js";
+import { AppService } from "../../../apps/server/src/app.service.js";
 
 describe("AppService", () => {
   it("returns the plain-text liveness greeting", () => {

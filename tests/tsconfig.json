@@ -13,7 +13,7 @@
     // rejects JSX syntax in `.tsx` test files. The runtime transform is done
     // by `@vitejs/plugin-react` in `vitest.config.js`; this only affects types.
     "jsx": "react-jsx",
-    // The API tests import decorated Nest sources; match apps/api's decorator
+    // The server tests import decorated Nest sources; match apps/server's decorator
     // semantics so TypeScript does not apply the stage-3 decorator signature.
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
@@ -29,8 +29,8 @@
       "react/jsx-runtime": ["../apps/site/node_modules/@types/react/jsx-runtime.d.ts"],
       "react-dom": ["../apps/site/node_modules/@types/react-dom"],
       "react-dom/client": ["../apps/site/node_modules/@types/react-dom/client.d.ts"],
-      // Nest packages live in the `api` workspace package, not at the root.
-      "@nestjs/*": ["../apps/api/node_modules/@nestjs/*"]
+      // Nest packages live in the `server` workspace package, not at the root.
+      "@nestjs/*": ["../apps/server/node_modules/@nestjs/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
