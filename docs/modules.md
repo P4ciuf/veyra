@@ -5,9 +5,10 @@ it exports, how to call it, and the edge cases that are visible from the code. I
 a reference for contributors working on the applications. The high-level picture is
 in [Architecture](./architecture.md).
 
-## NestJS API (`apps/api`)
+## NestJS API (`apps/server`)
 
-The package is named `api` and is ESM (`"type": "module"`); compiled imports use
+The directory was renamed from `apps/api` to `apps/server`; the package is still
+named `api` and is ESM (`"type": "module"`); compiled imports use
 `.js` specifiers. `src/config/environment.ts` exports the `ApiConfig` interface,
 the `ApiNodeEnv` union and `validateEnvironment(config)`. The validator accepts a
 raw environment record, defaults `NODE_ENV` to `production`, `HOST` to `0.0.0.0`,
@@ -269,21 +270,35 @@ Do not use `console` in application code; use this facade.
 ### `src/index.ts` — package barrel
 
 ```ts
-export * from "@prisma/client";
-export { PrismaPg } from "@prisma/adapter-pg";
 export { prisma } from "./setup";
+export { PrismaPg } from "@prisma/adapter-pg";
+export * from "./client";
 export * from "./hash";
 export * from "./repository";
 export * from "./types";
 ```
 
-The barrel re-exports the full generated client surface, including `PrismaClient`,
-the `Prisma` namespace, and generated enums, plus the lazily initialized `prisma`
-singleton, the Argon2id helpers, and the repository functions with their custom
-types. Importing it does not read environment variables or construct a client:
-the singleton resolves those on first use, and repositories read their delegates
-inside each function for the same reason. A generated Prisma client must exist
+The barrel re-exports the generated Prisma surface through `src/client.ts`,
+including `PrismaClient`, the `Prisma` namespace and generated enums, plus the
+lazily initialized `prisma` singleton, the Argon2id helpers, and the repository
+functions with their custom types. `@prisma/client` is deliberately not
+re-exported: with the custom output it is a facade to an ungenerated directory,
+and exporting it here would duplicate every member (TS2308). Importing the barrel
+does not read environment variables or construct a client: the singleton resolves
+those on first use, and repositories read their delegates inside each function
+for the same reason. A generated Prisma client must exist
 (`pnpm --filter database generate`) before this module can be imported.
+
+### `src/client.ts` — generated client relay
+
+```ts
+export * from "../generated/client";
+```
+
+A single re-export that every database module uses for Prisma symbols. Keeping one
+relay avoids ambiguous re-exports and never loads the `@prisma/client` facade. The
+package also exposes the generated entry directly as `database/prisma` through its
+`exports` map.
 
 ### `src/env.ts` — `ENV`
 
@@ -307,10 +322,11 @@ A proxy around a Prisma client that is constructed on first property access from
 `ENV.databaseUrl`). It throws `DATABASE_URL not found in environment variables`
 when the value is missing or empty, but only on first use, so importing the barrel
 is side-effect free. The message keeps a historical name even though the variable
-actually read is `DATABASE_CONNECTION_STRING`. The package `exports` map exposes
-only the root entry, so this singleton is reachable through the barrel, not a
-`database/src/setup` subpath. No application imports it today: the retained
-repositories and their root-level tests use it directly.
+actually read is `DATABASE_CONNECTION_STRING`. The package `exports` map exposes the
+root entry and the generated client as `database/prisma`, so this singleton is
+reachable through the barrel, not a `database/src/setup` subpath. No application
+imports it today: the retained repositories and their root-level tests use it
+directly.
 
 ### `src/hash.ts` — password helpers
 
@@ -406,7 +422,7 @@ parameters, dependencies or error branch and is consumed by the `site` healthche
 in `docker-compose.yaml`. It is the site's only API endpoint: the former
 authentication, registration and linked-provider routes, their UI pages and their
 shared form helpers were removed with them. The separate NestJS service in
-`apps/api` exposes `GET /` (see the first section of this document).
+`apps/server` exposes `GET /` (see the first section of this document).
 
 ### `next.config.ts`
 

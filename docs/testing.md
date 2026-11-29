@@ -14,7 +14,7 @@ dynamic loader.
 | `pnpm run test:watch` | Runs Vitest in watch mode |
 | `pnpm run test:coverage` | Runs the suite once with the V8 coverage provider |
 
-The suite contains 38 test files and 261 tests, all passing. See the coverage caveats
+The suite contains 39 test files and 269 tests, all passing. See the coverage caveats
 below before interpreting per-file numbers.
 
 ## Test inventory
@@ -38,15 +38,16 @@ below before interpreting per-file numbers.
 | `tests/database/authorized-developer-repository.test.ts` | Authorization-request connects, safe user selection, `getOrThrow`, filters and staff updates (7 tests) |
 | `tests/database/auth-repository.test.ts` | Account/session/verification-token writes, compound keys, safe selects excluding credentials and tokens, list reads and deletes (13 tests) |
 | `tests/database/index.test.ts` | Barrel re-exports `Prisma`, `PrismaClient`, `PrismaPg`, the `prisma` singleton, the hash helpers and the repositories by identity (7 tests) |
-| `tests/database/package-entry.test.ts` | Publishable-package contract: `database` builds with `tsconfig.build.json` into a flat `dist`, declared entry points match, and neither `prepare` script reinstalls recursively (4 tests) |
+| `tests/database/client.test.ts` | `src/client.ts` forwards generated namespaces, constructors and enums by identity and never loads the `@prisma/client` facade (3 tests) |
+| `tests/database/package-entry.test.ts` | Publishable-package contract: `database` builds with `tsconfig.build.json` into a flat `dist`, declared entry points (including `./prisma`) match, and neither `prepare` script reinstalls recursively (5 tests) |
 | `tests/database/prisma-config.test.ts` | Schema/migration paths and datasource URL resolution from `process.env` (3 tests) |
-| `tests/database/distribution-model.test.ts` | Prisma `Distribution` model contract and expiry fields (5 tests) |
+| `tests/database/distribution-model.test.ts` | Prisma `Distribution` model contract and expiry fields (6 tests) |
 | `tests/schemas/bot-metadata-schema.test.ts` | Ajv Draft 2020-12 validation: valid example, category enum, SemVer, HTTPS URL, `additionalProperties`, default restrictions, and variable naming (10 tests) |
-| `tests/apps/api/app-service.test.ts` | `AppService.getHello()` returns the liveness greeting; Nest decorators are mocked (1 test) |
-| `tests/apps/api/app-controller.test.ts` | `AppController.getHello()` delegates to the service without transforming the payload (2 tests) |
-| `tests/apps/api/app-module.test.ts` | Root module wires the controller/provider, global config validation and the Observe factory reading `ConfigService` (6 tests) |
-| `tests/apps/api/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures (3 tests) |
-| `tests/apps/api/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`/`PORT`/Observe values, blank optional credentials, invalid-value errors and port bounds for `validateEnvironment` (14 tests) |
+| `tests/apps/server/app-service.test.ts` | `AppService.getHello()` returns the liveness greeting; Nest decorators are mocked (1 test) |
+| `tests/apps/server/app-controller.test.ts` | `AppController.getHello()` delegates to the service without transforming the payload (2 tests) |
+| `tests/apps/server/app-module.test.ts` | Root module wires the controller/provider, global config validation and the Observe factory reading `ConfigService` (6 tests) |
+| `tests/apps/server/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures (3 tests) |
+| `tests/apps/server/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`/`PORT`/Observe values, blank optional credentials, invalid-value errors and port bounds for `validateEnvironment` (14 tests) |
 | `tests/database/distribution-repository.test.ts` | 72-hour expiry, relation connects, `getOrThrow` overloads and deletes (6 tests) |
 | `tests/database/user-repository.test.ts` | Password hashing on create/update, safe reads, password-change rules and email reset (11 tests) |
 | `tests/database/ticket-repository.test.ts` | Ticket/message writes, included reads, parent-ticket filter and error propagation (9 tests) |
@@ -58,7 +59,7 @@ below before interpreting per-file numbers.
 | `tests/apps/site/page.test.tsx` | Home page renders the project name and no interactive controls (1 test, jsdom) |
 | `tests/apps/site/next-config.test.ts` | `cacheComponents` and `partialPrefetching` flags plus the Turbopack CSS rule (2 tests) |
 | `tests/apps/site/api/health.test.ts` | `GET /api/health` returns a 200 JSON response `{ ok: true }` (1 test) |
-| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers in `nginx.conf`, plus the Compose API publication contract (8 tests) |
+| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication contract, and the `typecheck`/Dockerfile source paths (11 tests) |
 
 The account/registration API suites and the form/component suites that called them
 were deleted with those endpoints; the hash-helper suite moved from `tests/apps/site/`
@@ -103,7 +104,7 @@ application modules.
 | `next/font/google` | Its Next.js build stub | Allows the layout test to mock the specifier |
 | `argon2` | The database package's copy | The hash suite mocks the native binding at the module id the source imports |
 | `@/*` | `apps/site/src/*` | Mirrors the site tsconfig alias |
-| `@nestjs/*` | The API package's `node_modules` links | Nest packages are dependencies of `apps/api`, not of the root |
+| `@nestjs/*` | The server package's `node_modules` links | Nest packages are dependencies of `apps/server` (package `api`), not of the root |
 
 The `@vitejs/plugin-react` plugin enables the automatic JSX runtime for `.tsx`
 sources, and `test.exclude` uses `**/node_modules/**` so nested installs cannot leak
@@ -118,8 +119,8 @@ the DOM library, `allowImportingTsExtensions`, React type aliases and the site's
 `experimentalDecorators`/`emitDecoratorMetadata` and maps `@nestjs/*` to the API
 package, because the API tests import decorated Nest sources. It supports both
 ESLint's type-aware `projectService` and the `tests/` leg of `pnpm run typecheck`,
-which covers the bot, `apps/api`, `packages/shared`, `packages/database`, `tests/`
-and `apps/site`.
+which covers the bot, `apps/server`, `packages/shared`, `packages/database`,
+`tests/` and `apps/site`.
 
 ## Coverage caveats
 

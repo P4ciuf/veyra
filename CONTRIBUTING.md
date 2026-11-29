@@ -6,8 +6,8 @@ everyone.
 
 Veyra has two main areas of contribution:
 
-- **Core applications:** the official Discord bot, the NestJS API (`apps/api`)
-  and the Veyra website.
+- **Core applications:** the official Discord bot, the NestJS API (`apps/server`,
+  package name `api`) and the Veyra website.
 - **Bot catalog:** community-created Discord bots distributed through
   Veyra.
 

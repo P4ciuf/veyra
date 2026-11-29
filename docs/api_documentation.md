@@ -13,7 +13,7 @@ placeholders for all values.
 | Route | Method | Behavior |
 | --- | --- | --- |
 | `/api/health` | GET | Dependency-free liveness probe returning `{ "ok": true }` for the compose healthcheck; exact nginx match keeps it on the site upstream |
-| `GET /api/` (NestJS `api` service, container port `3001`) | GET | Liveness probe returning the plain-text `Hello World!`; nginx strips the `/api/` prefix before proxying to the API's `GET /` |
+| `GET /api/` (NestJS `server` service, npm package `api`, container port `3001`) | GET | Liveness probe returning the plain-text `Hello World!`; nginx strips the `/api/` prefix before proxying to the API's `GET /` |
 
 The handler lives in `apps/site/src/app/api/health/route.ts` and exports `GET`.
 It requests no parameters, body, headers or authentication.
@@ -63,7 +63,7 @@ CA-issued pair removes it.
 
 ## NestJS API liveness route
 
-`AppController` in `apps/api/src/app.controller.ts` maps `GET /` to
+`AppController` in `apps/server/src/app.controller.ts` maps `GET /` to
 `AppService.getHello()`, which returns the plain-text `Hello World!`. There is no
 middleware, authentication or database access on the path. `main.ts` reads `PORT`
 and `HOST` from `ConfigService` and passes both to `app.listen()`. Compose pins the
@@ -72,7 +72,7 @@ probe targets `http://127.0.0.1:3001/` with a 45-second `start_period` (the
 Observe agent makes startup comparatively slow).
 
 The public route is `https://<host>/api/`: nginx's `location /api/` proxies to the
-`veyra_api` upstream with `proxy_pass http://veyra_api/;`. The trailing slash
+`veyra_server` upstream with `proxy_pass http://veyra_server/;`. The trailing slash
 strips `/api/`, so the API does not need a global prefix and a future `GET /bots`
 would be reached as `https://<host>/api/bots`. `X-Forwarded-Proto: https` is set on
 the upstream request; the API currently ignores it. Upgrade/streaming headers are
@@ -102,6 +102,12 @@ curl -ik "https://localhost/api/health"
 
 ## Internal Changelog
 
+- 2026-11-29 — Standardized the deployment name on `server`: the Compose service
+  and container are `server`/`veyra-server` and the nginx upstream is
+  `veyra_server` (`server:3001`). The npm package stays `api` and the public
+  `/api/` route contract is unchanged.
+- 2026-11-29 — Corrected the NestJS source path to `apps/server` after the directory
+  rename; the package name `api` is unchanged. No HTTP endpoint changed.
 - 2026-11-28 — Verified both routes against the code and corrected stale claims
   about the removed site authentication flow in the data-layer docs; added the
   documentation/comment pass entry to the root changelog. No route contract changed.

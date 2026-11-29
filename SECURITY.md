@@ -10,14 +10,14 @@ published on 2026-11-27 as a pre-release from commit `28fce8f`.
 ## Supported Versions
 
 Veyra follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The
-root manifest is at `1.0.0`, the baseline prepared after the `v0.3.0` release;
+root manifest is at `1.0.1` after a patch release of the build configuration;
 the published tags are `v0.1.0`, `v0.2.0` and `v0.3.0`, with `v0.3.0` the latest.
-The work is recorded in [CHANGELOG.md](./CHANGELOG.md) under `1.0.0`, `[v0.3.0]`,
-`[v0.2.0]` and `[v0.1.0]`.
+The work is recorded in [CHANGELOG.md](./CHANGELOG.md) under `1.0.1`, `1.0.0`,
+`[v0.3.0]`, `[v0.2.0]` and `[v0.1.0]`.
 
 | Version                               | Security fixes           |
 | ------------------------------------- | ------------------------ |
-| `main` (default branch, root `1.0.0`) | Yes                      |
+| `main` (default branch, root `1.0.1`) | Yes                      |
 | `v0.3.0` (latest published tag)       | Yes, in the next release |
 
 Security fixes are applied to the `main` branch and included in the next
@@ -78,7 +78,7 @@ Veyra follows **coordinated disclosure**:
 
 In scope:
 
-- Code in this repository: `apps/discordBot`, `apps/api`, `apps/site`,
+- Code in this repository: `apps/discordBot`, `apps/server`, `apps/site`,
   `packages/shared`, `packages/database`, and the infrastructure configuration
   (Dockerfiles, `docker-compose.yaml`, `nginx/`, `ssl/`).
 - The `veyra.json` submission contract: validation bypasses, secret-handling

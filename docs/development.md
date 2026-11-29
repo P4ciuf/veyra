@@ -52,21 +52,21 @@ remove stale files manually after renaming or deleting sources in those packages
 
 ## Package distribution
 
-Both publishable packages use a `files: ["dist"]` whitelist and a `prepack` build, so
-their tarballs contain `dist/`, `package.json`, and the `LICENSE` that pnpm picks up
-from the repository root:
+Both publishable packages use a `files` whitelist and a `prepack` build, so their
+tarballs contain their declared files, `package.json`, and the `LICENSE` that pnpm
+picks up from the repository root:
 
 | Package | `files` / `prepack` | What the tarball contains |
 | --- | --- | --- |
 | `shared` | `files: ["dist"]`, `prepack: pnpm run build` | `dist/` (including `dist/utils`) and `package.json`. |
-| `database` | `files: ["dist"]`, `prepack: pnpm run build` | `dist/` with top-level `index.*`, `env.*`, `setup.*`, `hash.*` plus `repository/` and `types/` subdirectories. |
+| `database` | `files: ["dist", "generated"]`, `prepack: pnpm run build` | `dist/` with top-level `index.*`, `env.*`, `setup.*`, `hash.*`, `client.*` plus `repository/` and `types/` subdirectories, and the custom-output Prisma client under `generated/`. |
 
 `pnpm pack` runs `prepack` for both packages, so the archive contains a fresh, flat
-build whose paths match `main`, `types`, and `exports`. The generated Prisma client is
-not part of the tarball: consumers still need `prisma generate` against their own schema,
-and the runtime reads `DATABASE_CONNECTION_STRING` (the Prisma CLI reads it through
-`prisma.config.ts`). A packed `database` therefore ships the barrel and adapter exports,
-not a ready-to-connect client.
+build whose paths match `main`, `types`, and `exports`. The `database` package also
+exports `./prisma`, pointing at `generated/client/index.js`, and ships that client
+because `prepack` runs `prisma generate`. The runtime still reads
+`DATABASE_CONNECTION_STRING` (the Prisma CLI reads it through `prisma.config.ts`),
+so a packed `database` ships a generated client but no connection.
 
 Inspect an archive without publishing:
 
@@ -74,8 +74,8 @@ Inspect an archive without publishing:
 mkdir -p /tmp/veyra-packs
 (cd packages/shared && pnpm pack --pack-destination /tmp/veyra-packs)
 (cd packages/database && pnpm pack --pack-destination /tmp/veyra-packs)
-tar -tzf /tmp/veyra-packs/shared-0.1.0.tgz
-tar -tzf /tmp/veyra-packs/database-0.4.0.tgz
+tar -tzf /tmp/veyra-packs/shared-0.1.1.tgz
+tar -tzf /tmp/veyra-packs/database-1.0.1.tgz
 ```
 
 `pnpm-workspace.yaml` enables `injectWorkspacePackages`, so `pnpm deploy` and package
@@ -103,8 +103,9 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 - `db` — `postgres:18-alpine` with a persistent named volume mounted at
   `/var/lib/postgresql` (the PostgreSQL 18 image keeps `PGDATA` in a versioned
   subdirectory of that path) and a `pg_isready` healthcheck.
-- `api` — the NestJS service built from `apps/api/Dockerfile` with `target: runtime`;
-  it listens on a fixed internal port `3001`, is not published on the host and is
+- `server` — the NestJS service (npm package `api`) built from
+  `apps/server/Dockerfile` with `target: runtime`; it listens on a fixed internal
+  port `3001`, is not published on the host and is
   reachable publicly only through nginx at `/api/`. Its healthcheck probes
   `http://127.0.0.1:3001/` inside the container.
 - `site` — the Next.js website built from `apps/site/Dockerfile`; the build context is
@@ -113,8 +114,8 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 - `nginx` — HTTPS reverse proxy built from `nginx/Dockerfile` (the config lives in
   `nginx/nginx.conf`). Port 80 only redirects to HTTPS; the port 443 server uses the
   mounted `ssl/` pair and proxies `/` to `veyra_site` (`site:3000`) and `/api/` to
-  `veyra_api` (`api:3001`) on the `veyra-net` compose network. The `/api/` location
-  strips its prefix via `proxy_pass http://veyra_api/;`, while an exact
+  `veyra_server` (`server:3001`) on the `veyra-net` compose network. The `/api/`
+  location strips its prefix via `proxy_pass http://veyra_server/;`, while an exact
   `/api/health` location keeps the site's probe on the frontend upstream. Proxy
   headers and `$connection_upgrade` (from the active `map`) are inherited by every
   location.
@@ -123,10 +124,10 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
   `DATABASE_CONNECTION_STRING` from the root `.env`.
 - `discord-bot` — bot runtime built from `apps/discordBot/Dockerfile` with
   `target: runtime`, containing the compiled `dist/` plus production dependencies
-  (the injected workspace `shared` included). The bot Dockerfile copies only
-  `packages/shared` and `apps/discordBot`, installs with `--ignore-scripts`, runs
-  `pnpm -r run build` over the copied packages and then deploys the production
-  tree; no `database` sources or generated Prisma client are copied. The site
+  (the injected workspace `shared` and `database` included). The bot Dockerfile
+  copies `packages/shared`, `packages/database` and `apps/discordBot`, installs with
+  `--ignore-scripts`, runs `pnpm -r run build` over the copied packages and then
+  deploys the production tree with the generated Prisma client. The site
   needs `docs/brand-identity/tokens/tokens.css` and restores Turbopack's hashed
   externals, but declares no workspace dependency and builds no Prisma client.
   The bot has no healthcheck because it exposes no HTTP server.
@@ -151,23 +152,23 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 | Command | Description |
 | --- | --- |
 | `docker compose config` | Validates the merged compose file. |
-| `docker compose build` | Builds the api, migrate, nginx, site, and discord-bot images. |
-| `docker compose up -d` | Starts the stack; nginx waits for a healthy `site` and `api`. |
+| `docker compose build` | Builds the server, migrate, nginx, site, and discord-bot images. |
+| `docker compose up -d` | Starts the stack; nginx waits for a healthy `site` and `server`. |
 | `docker compose exec nginx nginx -t` | Tests the nginx configuration inside the running container. |
 | `docker compose down` | Stops the stack; the named db volume is preserved. |
 
-The previously documented blockers are fixed: nginx defines `$connection_upgrade`
-and the bot's impossible HTTP healthcheck was removed; the bot image still does not
-copy the `database` workspace manifest. HTTPS is enabled on port 443 and port 80
-only redirects to it; the API is proxied at `/api/` instead of being published on
-the host.
+The previously documented blockers are fixed: nginx defines `$connection_upgrade`,
+the bot's impossible HTTP healthcheck was removed and the bot image now copies the
+`database` workspace needed by `pnpm deploy`. HTTPS is enabled on port 443 and port
+80 only redirects to it; the API is proxied at `/api/` instead of being published
+on the host.
 
 nginx resolves `proxy_pass` upstreams when the configuration is loaded, so `nginx -t`
-succeeds only while containers resolvable as `site` and `api` exist on the compose
+succeeds only while containers resolvable as `site` and `server` exist on the compose
 network. Inside a running stack `docker compose exec nginx nginx -t` is the reliable
 check; for an isolated image test, attach placeholders with
 `docker run --rm -d --network veyra_veyra-net --network-alias site alpine:3 sleep 60`
-and a second one with `--network-alias api`.
+and a second one with `--network-alias server`.
 
 ## Code documentation conventions
 
@@ -186,16 +187,16 @@ convention. Keep comments and docs in sync with the code in the same change.
 | --- | --- |
 | `pnpm run lint` | Runs ESLint over the repository. Prettier violations are reported as ESLint errors for TypeScript files. |
 | `pnpm run format` | Rewrites supported files with Prettier. Files listed in `.prettierignore` are skipped. |
-| `pnpm run typecheck` | Type-checks `apps/discordBot`, `apps/api`, `packages/shared`, `packages/database`, `tests/` and `apps/site` with the `tsc` binary. |
+| `pnpm run typecheck` | Type-checks `apps/discordBot`, `apps/server`, `packages/shared`, `packages/database`, `tests/` and `apps/site` with the `tsc` binary. |
 | `pnpm run test` | Runs the Vitest suite once over the `tests/` directory. |
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-The 38-file test suite, `typecheck` and `pnpm -r build` pass. Lint passes on tracked
-files but reports `json/no-empty-keys` for the untracked, gitignored
-`.opencode/package-lock.json` when that local tool artifact is present. The catalog-bot
-input types were aligned with `BotVersion.repositoryUrl` after the destructive
-migration `20261128120000`. The
+`pnpm run lint`, `pnpm run typecheck`, `pnpm -r build` and the 39-file Vitest suite
+(269 tests) all pass. `eslint.config.mjs` excludes the generated Prisma client and
+the local `.opencode/` tool artifacts. The catalog-bot input types were aligned
+with `BotVersion.repositoryUrl` after the destructive migration `20261128120000`.
+The
 `prefers-reduced-motion` block in `docs/brand-identity/tokens/tokens.css` uses
 `!important` deliberately; the `css/no-important` rule is disabled in
 `eslint.config.mjs`.

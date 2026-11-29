@@ -16,7 +16,7 @@ Veyra is a pnpm workspace (`pnpm-workspace.yaml`). Five packages are defined:
 
 | Workspace directory | Package name | Role | Current state |
 | --- | --- | --- | --- |
-| `apps/api` | `api` | NestJS API service | Minimal scaffold with validated `@nestjs/config` configuration, explicit host/port binding and a root liveness route; Observe telemetry is optional |
+| `apps/server` | `api` | NestJS API service | Minimal scaffold with validated `@nestjs/config` configuration, explicit host/port binding and a root liveness route; Observe telemetry is optional. The directory was renamed from `apps/api`; the package name is unchanged |
 | `apps/discordBot` | `discord-bot` | Official Discord bot | Runnable skeleton: env validation, module auto-loading, login, graceful shutdown |
 | `apps/site` | `site` | Official website | Next.js 16 app: placeholder landing page and the health endpoint (the site's only API) |
 | `packages/shared` | `shared` | Cross-package utilities | Winston logger facade, imported by the bot as `import { logger } from "shared"` |
@@ -65,7 +65,7 @@ graph TD
     N --> O[PostgreSQL]
     A -. declared dependency, not imported .-> M
     P[nginx :443 TLS] -->|/| J
-    P -->|/api/| Q[apps/api NestJS service]
+    P -->|/api/| Q[apps/server NestJS service]
     Q --> R[GET / liveness probe]
 ```
 
@@ -127,9 +127,13 @@ module was imported with `NODE_ENV=development`.
 
 ## Data layer flow
 
-`packages/database/src/index.ts` re-exports the generated `@prisma/client` surface,
-`PrismaPg`, the `prisma` singleton, the Argon2id helpers and the typed
-repositories. The singleton lives in `src/setup.ts` and is lazily initialized: on
+`packages/database/src/index.ts` re-exports the generated Prisma surface through
+`src/client.ts`, the single relay to the custom-output client in
+`generated/client`, plus `PrismaPg`, the `prisma` singleton, the Argon2id helpers
+and the typed repositories. `@prisma/client` is not re-exported: with a custom
+output it is only a facade pointing at an ungenerated directory, and adding it
+to the barrel would duplicate every member (TS2308). The singleton lives in
+`src/setup.ts` and is lazily initialized: on
 the first property access it reads `DATABASE_CONNECTION_STRING`, builds a `PrismaPg`
 adapter, and constructs one `PrismaClient`. Importing the barrel has no such side
 effects; the guard throws on first use when the connection string is missing or
@@ -141,7 +145,7 @@ from the host environment. See
 ## Deployment topology
 
 `docker-compose.yaml` defines six services on the `veyra-net` bridge network:
-`db` (PostgreSQL 18), a one-shot `migrate` job, `api`, `site`, `nginx` (reverse
+`db` (PostgreSQL 18), a one-shot `migrate` job, `server`, `site`, `nginx` (reverse
 proxy) and `discord-bot`. Builds for the three applications use the repository
 root as context and their own Dockerfiles; all images compile in a
 `node:24-alpine` build stage and deploy production dependencies into a
@@ -152,6 +156,11 @@ unprivileged `node` user, listens on a fixed container port `3001` and has no ho
 port publication: nginx is its only public entry point and proxies `/api/` to it.
 The site no longer needs a generated Prisma client, so it builds only itself and
 restores Turbopack's hashed externals after `pnpm deploy`.
+
+The Compose service, its container and the nginx upstream are all named `server`
+while the npm package remains `api`. The root `typecheck` script and both
+application Dockerfiles use `apps/server`, so lint, typecheck, `pnpm -r build`
+and the Vitest suite all pass.
 
 Earlier blockers were fixed: both application Dockerfiles now copy the workspace
 sources, nginx defines `$connection_upgrade` in an active `map`, and the bot has no

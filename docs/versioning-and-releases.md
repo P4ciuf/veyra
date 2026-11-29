@@ -12,15 +12,19 @@ it. The root is a tracked unit as well, because `.` is listed in
 
 | Unit | Path | Current version | Private | Changelog |
 | --- | --- | --- | --- | --- |
-| `veyra` | `package.json` (root) | 1.0.0 | Yes | [`CHANGELOG.md`](../CHANGELOG.md) |
-| `api` | `apps/api/` | 0.1.0 | Yes | [`apps/api/CHANGELOG.md`](../apps/api/CHANGELOG.md) |
-| `discord-bot` | `apps/discordBot/` | 0.2.1 | No | [`apps/discordBot/CHANGELOG.md`](../apps/discordBot/CHANGELOG.md) |
+| `veyra` | `package.json` (root) | 1.0.1 | Yes | [`CHANGELOG.md`](../CHANGELOG.md) |
+| `api` | `apps/server/` | 0.1.1 | Yes | [`apps/server/CHANGELOG.md`](../apps/server/CHANGELOG.md) |
+| `discord-bot` | `apps/discordBot/` | 0.2.2 | No | [`apps/discordBot/CHANGELOG.md`](../apps/discordBot/CHANGELOG.md) |
 | `site` | `apps/site/` | 1.0.0 | No | [`apps/site/CHANGELOG.md`](../apps/site/CHANGELOG.md) |
 | `shared` | `packages/shared/` | 0.1.1 | No | [`packages/shared/CHANGELOG.md`](../packages/shared/CHANGELOG.md) |
-| `database` | `packages/database/` | 1.0.0 | No | [`packages/database/CHANGELOG.md`](../packages/database/CHANGELOG.md) |
+| `database` | `packages/database/` | 1.0.1 | No | [`packages/database/CHANGELOG.md`](../packages/database/CHANGELOG.md) |
 
-The versions above are the result of applying the baseline changesets on
-2026-11-28; see [Baseline changelog](#baseline-changelog).
+The baseline changesets applied on 2026-11-28 produced the `1.0.0` / `0.1.0` /
+`0.2.1` / `1.0.0` / `0.1.1` / `1.0.0` versions; see
+[Baseline changelog](#baseline-changelog). A second patch release on 2026-11-29
+bumped `veyra`, `api`, `discord-bot` and `database` for the build-configuration
+fixes. The `api` directory was renamed from `apps/api` to `apps/server` without
+changing the package name or changelog identity.
 
 **Root rule.** A changeset for the root uses the highest bump among the packages
 in the same release: major if any package is major, otherwise minor if any is
@@ -102,8 +106,11 @@ commit them before releasing. See [Contributing](./contributing.md) for the
 quality gates that precede a release.
 
 Normal releases publish nothing to npm: `pnpm run release` only creates local
-git tags such as `veyra@1.0.0`, `api@0.1.0` and `site@1.0.0`. Pushing those tags
-or creating remote releases needs explicit user approval. `release:publish`
+git tags such as `veyra@1.0.1`, `api@0.1.1` and `site@1.0.0`. Verify them with
+`git tag -l`: in this workspace Changesets 3.1.0 printed "Created git tags"
+without writing the refs, so the six tags for the 2026-11-29 release were
+created with `git tag -a <name> -m <name>`. Pushing those tags or creating remote
+releases needs explicit user approval. `release:publish`
 exists for a future decision to publish to npm; it is not part of the standard
 flow and must never be run without approval and configured credentials.
 
@@ -136,8 +143,9 @@ The repository uses global `vX.Y.Z` tags: `v0.1.0` (`28fce8f`), `v0.2.0`
 twice, the baseline is the `v0.3.0` release commit `cef5e94`: every change after
 that commit, including the uncommitted workspace restructure analyzed on
 2026-11-28, was grouped by unit and written as six changesets (one per unit).
-Running `pnpm run version` consumed them and produced the versions in the
-[table above](#versioning-model).
+Running `pnpm run version` consumed them and produced the baseline versions
+summarized in the [table above](#versioning-model). The 2026-11-29 patch release
+added the current versions.
 
 Each generated file starts with the baseline version section; older manual
 Keep-a-Changelog entries are retained below the generated section in the root
@@ -147,8 +155,9 @@ destructive Prisma migration, bot loader/Dockerfile updates and typed database
 repositories. The baseline changesets are consumed and must not be recreated.
 `packages/database/CHANGELOG.md` records a follow-up from the baseline release:
 the catalog-bot input types still referenced fields removed by the migration.
-That drift was later corrected and is tracked by a new patch changeset; the
-generated entry is kept as-is because generated changelogs are not hand-edited.
+That drift was later corrected and its patch changeset was consumed by the
+2026-11-29 release; the older generated entry is kept as-is because generated
+changelogs are not hand-edited.
 
 ## Agent skills
 

@@ -3,7 +3,10 @@
 This document describes the Prisma schema, the generated client, and how the data
 layer is intended to be used. The schema is split across
 `packages/database/prisma/schema/*.prisma` files and applied through seven SQL
-migrations in `packages/database/prisma/migrations/`.
+migrations in `packages/database/prisma/migrations/`; the generator writes its
+client to `packages/database/generated/client`. The Better Auth fields described
+below are present in the schema but have no SQL migration yet; see
+[Known gaps in the model](#known-gaps-in-the-model).
 
 **Current status:** no application reads or writes these tables. The
 authentication, registration and account APIs that used `User`, `Account`,
@@ -16,7 +19,10 @@ The remaining models describe the planned features in [ROADMAP.md](../ROADMAP.md
 
 The datasource provider is `postgresql`. `schema.prisma` declares no `url`; the URL
 is supplied by `packages/database/prisma.config.ts` from
-`DATABASE_CONNECTION_STRING`. The runtime singleton in
+`DATABASE_CONNECTION_STRING`. The generator has a custom output,
+`../generated/client`; `packages/database/src/client.ts` is the single relay from
+which every module imports Prisma symbols, and `database/prisma` exposes that
+generated entry as a package subpath. The runtime singleton in
 `packages/database/src/setup.ts` builds a `PrismaPg` driver adapter from
 the same variable and passes it to `PrismaClient`. See
 [Configuration](./configuration.md#database-variables-in-detail).
@@ -80,8 +86,9 @@ A platform user, optionally linked to a Discord account.
 | `avatarUrl` | `String?` | Optional; mirrors `image` for site display |
 | `email` | `String` | Required; unique; changing it resets `emailVerified` to null |
 | `emailVerified` | `DateTime?` | Timestamp from the retired NextAuth email flow; `null` for OAuth users |
+| `authEmailVerified` | `Boolean` | Boolean mirror of Better Auth's `emailVerified` field; defaults to `false` and leaves the legacy timestamp untouched |
 | `image` | `String?` | Avatar URL originally written by the NextAuth adapter; mirrored into `avatarUrl` |
-| `passwordHash` | `String` | Required Argon2 hash used by the credentials provider |
+| `passwordHash` | `String?` | Argon2 hash written by the legacy user repository; nullable because Better Auth stores credential hashes on `BetterAuthAccount.password` |
 | `authorizedDeveloper` | `Boolean` | Defaults to `false` |
 | `role` | `UserRoles` | Defaults to `USER` |
 | `createdAt`, `updatedAt` | `DateTime` | Timestamps |
@@ -97,6 +104,12 @@ removed with the account APIs. The column remains nullable and is kept as the
 stable Discord identifier referenced by tickets, warnings and authorization
 requests. The backfill migration below still updates historical rows from
 `Account.providerAccountId`.
+
+Better Auth compatibility changed two columns without a migration: its boolean
+`emailVerified` maps to `authEmailVerified` so the legacy timestamp is preserved,
+and `passwordHash` became optional because Better Auth keeps credential hashes on
+its account rows. The legacy `updateUser` helper rejects a password check when
+the user has no local `passwordHash`.
 
 ### `Account`
 
@@ -303,7 +316,8 @@ with `ON DELETE RESTRICT` through the single `warnAddByUser` relation, exposed o
 
 ## Migration
 
-Seven migrations are present in `packages/database/prisma/migrations/`:
+Seven migrations are present in `packages/database/prisma/migrations/`; none of
+them covers the Better Auth fields added to `User` in the schema:
 
 - `20261120083712_create_initial_schema/migration.sql` creates the four enums,
   eleven tables, five unique indexes (`BotCategory.name`,
@@ -352,6 +366,10 @@ Seven migrations are present in `packages/database/prisma/migrations/`:
   are kept to avoid rename-only migrations.
 - The retired OAuth flow left `emailVerified` null for its users; no automatic
   verified-email linking exists anymore (see [Internal API notes](./api_documentation.md)).
+- The schema adds `authEmailVerified` and makes `passwordHash` nullable for Better
+  Auth, but no SQL migration applies either change. The committed migrations
+  still treat `passwordHash` as required, so the schema and a migrated database
+  are out of sync until a migration is added.
 
 ## Related documents
 

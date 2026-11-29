@@ -12,15 +12,16 @@ The development-side view of the same setup is in
 `apps/discordBot/Dockerfile` is a two-stage image:
 
 1. `build` (`node:24-alpine`) installs pnpm 12.23.0 globally, copies the root
-   manifests plus the `apps/discordBot` manifest/tsconfig and `packages/shared`, and
-   runs `pnpm install --frozen-lockfile --filter discord-bot... --ignore-scripts`.
+   manifests plus the `apps/discordBot` manifest/tsconfig and the full
+   `packages/shared` and `packages/database` workspaces, and runs
+   `pnpm install --frozen-lockfile --filter discord-bot... --ignore-scripts`.
    It then copies `apps/discordBot/src`, runs `pnpm -r run build` over the copied
-   workspace packages (`shared` and `discord-bot`), and deploys production
-   dependencies with `pnpm --filter discord-bot --prod deploy /out`. Lifecycle
-   scripts are skipped at install time because they need the sources copied in the
-   next layer. Because `pnpm deploy` recreates `node_modules`, the deployed tree
-   contains only the bot's production dependencies and injected workspace
-   packages; no generated Prisma client is copied into `/out`.
+   workspace packages (`shared`, `database` and `discord-bot`), and deploys
+   production dependencies with `pnpm --filter discord-bot --prod deploy /out`.
+   Lifecycle scripts are skipped at install time because they need the sources
+   copied in the next layer. The database sources and schema are required because
+   `pnpm deploy` packs injected workspace copies with their own `prepack` build;
+   the deployed tree therefore also includes the generated Prisma client.
 2. `runtime` (`node:24-alpine`) sets `NODE_ENV=production`, copies `/out` into
    `/app`, and starts `node dist/main.js`. No `.env` file is baked into the image.
 
@@ -36,14 +37,15 @@ that is the directory from which the filter runs the script.
 
 ### NestJS API
 
-`apps/api/Dockerfile` is a two-stage image using `node:24-alpine` for both stages
-and pnpm 12.23.0 via Corepack. The `build` stage copies the root manifests, the
-API's `package.json`, `nest-cli.json` and tsconfigs, plus the manifests of the two
-declared workspace packages, before running
+`apps/server/Dockerfile` is a two-stage image using `node:24-alpine` for both
+stages and pnpm 12.23.0 via Corepack. The `build` stage copies the root manifests,
+the API's `package.json`, `nest-cli.json` and tsconfigs, plus the manifests of the
+two declared workspace packages, before running
 `pnpm install --frozen-lockfile --filter api... --ignore-scripts`. Sources are
 copied afterwards, then `shared`, `database` and `api` are built in that order and
 `pnpm --filter api --prod deploy /out` creates the production tree with the built
-workspace packages injected. The `runtime` stage copies `/out` into `/app`, sets
+workspace packages injected. Its `COPY` instructions use `apps/server/...`, so the
+image builds from the renamed directory. The `runtime` stage copies `/out` into `/app`, sets
 `NODE_ENV=production`, switches to the non-root `node` user, exposes port `3000`
 (the default `PORT`) and runs `node dist/main.js`. No `.env` file is baked in:
 `HOST`, `PORT` and the optional Observe credentials come from Compose.
@@ -77,16 +79,17 @@ context for this image is `./nginx`, not the repository root.
 | Service | Image / build | Environment | Healthcheck |
 | --- | --- | --- | --- |
 | `db` | `postgres:18-alpine` | `POSTGRES_USER` (default `root`), `POSTGRES_PASSWORD` (required), `POSTGRES_DB` (default `veyra-main`) | `pg_isready` every 5s |
-| `api` | `apps/api/Dockerfile`, root context, `target: runtime` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `PORT=3001` (fixed for the nginx upstream), `DATABASE_CONNECTION_STRING` (required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID` | `wget -qO- http://127.0.0.1:3001/` every 10s, 45s `start_period` |
+| `server` | `apps/server/Dockerfile`, root context, `target: runtime`, container `veyra-server` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `PORT=3001` (fixed for the nginx upstream), `DATABASE_CONNECTION_STRING` (required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID` | `wget -qO- http://127.0.0.1:3001/` every 10s, 45s `start_period` |
 | `site` | `apps/site/Dockerfile`, root context | `NODE_ENV` (default `production`), `HOSTNAME=0.0.0.0` | `wget -qO- http://127.0.0.1:3000/api/health` every 10s |
 | `migrate` | `packages/database/Dockerfile.migrate`, root context, one-shot | `DATABASE_CONNECTION_STRING` (required) | None |
 | `nginx` | `nginx/Dockerfile`, `./nginx` context | None | None |
 | `discord-bot` | `apps/discordBot/Dockerfile`, root context, `target: runtime` | `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` (both required), `NODE_ENV` (default `production`) | None (no HTTP server) |
 
 All services use `restart: unless-stopped` except the one-shot `migrate` job. The
-`migrate` and `site` services wait for `db` to be healthy; `api` waits for `db` to
-be healthy and for `migrate` to complete successfully; `nginx` and `discord-bot`
-wait for `site` to be healthy, and `nginx` also waits for `api` to be healthy.
+`migrate` and `site` services wait for `db` to be healthy; `server` waits for `db`
+to be healthy and for `migrate` to complete successfully; `nginx` and
+`discord-bot` wait for `site` to be healthy, and `nginx` also waits for `server`
+to be healthy.
 nginx publishes `80:80` and `443:443`; the API is no longer published on the host,
 so every external request — site and API alike — enters through the TLS listener.
 
@@ -107,7 +110,7 @@ placeholder examples.
 ## Reverse proxy configuration
 
 `nginx/nginx.conf` defines two `upstream` groups: `veyra_site` (`site:3000`) and
-`veyra_api` (`api:3001`). Port 80 is a default server that only returns
+`veyra_server` (`server:3001`). Port 80 is a default server that only returns
 `301 https://$host$request_uri`, so no application route is served over plain HTTP.
 The port 443 block terminates TLS and has three locations:
 
@@ -115,7 +118,7 @@ The port 443 block terminates TLS and has three locations:
 | --- | --- | --- |
 | `= /api/health` | `veyra_site` | Exact match preserves the site's existing liveness contract |
 | `= /api` | none | `301` to `/api/` so the bare prefix does not fall through to the site |
-| `/api/` | `veyra_api/` | API prefix; the trailing slash strips `/api/`, so `/api/` reaches the API's `GET /` and `/api/<name>` reaches `/<name>` upstream |
+| `/api/` | `veyra_server/` | API prefix; the trailing slash strips `/api/`, so `/api/` reaches the API's `GET /` and `/api/<name>` reaches `/<name>` upstream |
 | `/` | `veyra_site` | The Next.js frontend and its routes |
 
 The `$connection_upgrade` map and the proxy headers (`Host`, `X-Real-IP`,
@@ -136,10 +139,11 @@ with a real CA certificate.
 
 Six defects that previously prevented the stack from running were fixed:
 
-1. **Application image builds.** The Dockerfiles copy the `shared` workspace
-   manifest so `shared: workspace:*` resolves during the frozen-lockfile install;
-   the site declares no workspace dependency and the bot's `database: workspace:*`
-   dependency has no copied manifest.
+1. **Application image builds.** The API and bot Dockerfiles copy the full
+   `shared` and `database` workspaces so their `workspace:*` dependencies resolve
+   during the frozen-lockfile install and `pnpm deploy` can pack the injected
+   copies with their `prepack` builds; the site declares no workspace dependency.
+   Both Dockerfiles now read the API sources from `apps/server`.
 2. **nginx startup.** The `$connection_upgrade` map is active, so the active server no
    longer references an undefined variable.
 3. **Bot health.** The impossible HTTP probe on port 3001 was removed; the bot has no
@@ -148,17 +152,18 @@ Six defects that previously prevented the stack from running were fixed:
    `docs/brand-identity/tokens/tokens.css` and the site Dockerfile copies it to the
    path imported by `globals.css`.
 5. **Workspace build order.** The bot image runs `pnpm -r run build` over the
-   copied `shared` and `discord-bot` packages, so the `dist/` files targeted by
-   `exports` exist; `database` sources are not copied and no Prisma client is
-   generated in the image. The site builds only itself.
+   copied `shared`, `database` and `discord-bot` packages, so the `dist/` files
+   targeted by `exports` exist and the generated Prisma client is available to the
+   packed workspace copy. The site builds only itself.
 6. **Deployed runtime artifacts.** After `pnpm deploy`, the site restores
     Turbopack's hashed external packages so the health route is served correctly.
 
 Remaining limitations: the local certificate is self-signed, so browsers require an
 explicit trust exception until a CA-issued pair is installed. `server_name` is `_`
-(catch-all), since the project does not define a public domain. `nginx -t` resolves
+(catch-all), since the project does not define a public domain. The Better Auth
+fields in the Prisma schema still have no SQL migration. `nginx -t` resolves
 upstreams at configuration load time, so it only succeeds while containers
-resolvable as `site` and `api` exist on the compose network;
+resolvable as `site` and `server` exist on the compose network;
 `docker compose exec nginx nginx -t` inside a running stack is the reliable check.
 
 ## Operational notes

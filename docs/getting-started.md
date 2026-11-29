@@ -94,12 +94,12 @@ pnpm run typecheck
 pnpm run test
 ```
 
-`typecheck` covers the bot, `apps/api`, `packages/shared`, `packages/database`, the
-root-level `tests/` directory and `apps/site`; lint covers the whole repository.
-The tests, `typecheck` and `pnpm -r build` pass on a fresh checkout; the catalog-bot
-input types use `BotVersion.repositoryUrl` as required by migration `20261128120000`.
-Lint passes on tracked files but flags the untracked, gitignored
-`.opencode/package-lock.json` when present. The `!important` declarations in
+`typecheck` covers the bot, `apps/server`, `packages/shared`, `packages/database`,
+the root-level `tests/` directory and `apps/site`; lint covers the whole repository.
+`pnpm run lint`, `pnpm run typecheck`, `pnpm -r build` and the 39-file Vitest suite
+(269 tests) all pass. The catalog-bot input types use `BotVersion.repositoryUrl` as
+required by migration `20261128120000`. ESLint ignores the generated Prisma client
+and the local `.opencode/` tool artifacts. The `!important` declarations in
 `docs/brand-identity/tokens/tokens.css` are intentional and exempted by the ESLint
 configuration. See [Testing](./testing.md) for the test inventory and coverage caveats.
 

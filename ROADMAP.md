@@ -28,10 +28,10 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 ### Completed
 
 - **Foundations (Phase 0):** stack decisions, pnpm monorepo and conventions, CI (lint, typecheck, build, test), Apache-2.0 license, community policies, VBS and the `veyra.json` JSON Schema, brand identity and roles (`package.json`, `.github/workflows/ci.yml`, `schemas/bot-metadata.schema.json`, `docs/bot-standard/`).
-- **Data model (Phase 0):** users, auth/OAuth adapter tables, categories, bots, reviews, tickets, warnings and requests, plus independent `BotVersion` history and optional-user `Distribution` records with expiry; seven migrations, the last one destructive (drops `Bot.filePath`/`version` and `BotVersion.filePath`/`changelog`, adds `BotVersion.repositoryUrl`) (`packages/database/prisma/`, `docs/data-model.md`).
+- **Data model (Phase 0):** users, auth/OAuth adapter tables, categories, bots, reviews, tickets, warnings and requests, plus independent `BotVersion` history and optional-user `Distribution` records with expiry; seven migrations, the last one destructive (drops `Bot.filePath`/`version` and `BotVersion.filePath`/`changelog`, adds `BotVersion.repositoryUrl`). The schema also carries unmigrated Better Auth changes (`User.passwordHash` nullable, `User.authEmailVerified`) (`packages/database/prisma/`, `docs/data-model.md`).
 - **Data layer:** Prisma 7 package with PostgreSQL adapter, lazy `prisma` barrel and typed repositories (`packages/database/prisma/`, `packages/database/src/`). No application imports it today.
 - **Official Discord bot (Phase 3, setup):** env validation, recursive interaction loader, REST registration of loaded slash commands and an `interactionCreate` dispatcher that routes commands, buttons, menus and modals (`apps/discordBot/src/`, `docs/architecture.md`).
-- **Quality and deployment:** 38 root-level Vitest files covering api, bot, site, database, shared, nginx and schema; multi-stage Docker images and the Compose/nginx stack (`tests/`, `apps/*/Dockerfile`, `docker-compose.yaml`).
+- **Quality and deployment:** 39 root-level Vitest files covering the NestJS server, bot, site, database, shared, nginx and schema; multi-stage Docker images and the Compose/nginx stack (`tests/`, `apps/*/Dockerfile`, `docker-compose.yaml`). Lint, typecheck, build and the 269-test suite pass.
 - **Tooling:** CI pins pnpm 12.23.0 like `devEngines` and the application Dockerfiles (`.github/workflows/ci.yml`, `package.json`).
 - **Documentation:** `docs/` guides and `docs/api_documentation.md` as the canonical internal API reference; no Swagger/OpenAPI spec exists in the repository.
 
@@ -40,7 +40,7 @@ Development plan for Veyra, organized in incremental phases. Each phase delivers
 - **Deploy the official Discord bot (Phase 3):** the code is complete, but publishing it to Discord needs real `DISCORD_TOKEN`/`DISCORD_CLIENT_ID` credentials and an externally consequential deployment, which is not performed in this environment (`apps/discordBot/src/main.ts`).
 ### Removed
 
-- **Accounts (Phase 1):** registration, sign-in, sign-out and linked-provider settings were removed on 2026-11-28 together with all site APIs except `GET /api/health`; the separate NestJS service in `apps/api` is unaffected. The data-layer models and typed repositories remain for a future implementation; see [Internal API notes](./docs/api_documentation.md).
+- **Accounts (Phase 1):** registration, sign-in, sign-out and linked-provider settings were removed on 2026-11-28 together with all site APIs except `GET /api/health`; the separate NestJS service in `apps/server` is unaffected. The data-layer models and typed repositories remain for a future implementation; see [Internal API notes](./docs/api_documentation.md).
 
 ---
 
@@ -343,6 +343,7 @@ Ideas to evaluate based on community feedback:
 | **Costs**                      | Storage, bandwidth and sandboxes on a free service         | Package expiry, per-user quotas, sustainable hosting                                             |
 | **Moderation**                 | Review workload grows with the catalog                     | Staff tooling, standard checklists, new moderation roles                                         |
 | **Discord ToS / rate limits**  | Mass creation of channels, categories and DMs              | Queues, throttling and per-user limits                                                           |
+| **Schema/migration drift**     | Better Auth fields exist in the Prisma schema but no SQL migration applies them | Add a migration making `User.passwordHash` nullable and adding `User.authEmailVerified` |
 
 ---
 

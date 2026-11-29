@@ -7,7 +7,7 @@ description: "Use when a change affects a versioned Veyra app or package, or whe
 
 ## When to use
 
-Use this skill for any change to `apps/api`, `apps/discordBot`, `apps/site`,
+Use this skill for any change to `apps/server`, `apps/discordBot`, `apps/site`,
 `packages/shared`, `packages/database`, the root package, or when the user asks
 about versions, changelogs, releases or tags. Docs-only and test-only changes
 need no release.

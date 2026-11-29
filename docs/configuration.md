@@ -27,8 +27,8 @@ bots, not for this repository's official bot.
 | --- | --- | --- | --- |
 | `DISCORD_TOKEN` | `apps/discordBot/src/config/env.ts`; Compose passes it to the bot container | Yes, for the bot | Discord bot token used by `dsClient.login()`. The process exits with status 1 when it is missing. |
 | `DISCORD_CLIENT_ID` | `apps/discordBot/src/config/env.ts` via `process.env`; Compose passes it to the bot container | Yes, for the bot | Discord application id, checked for presence by the bot (no command registration consumes it there). |
-| `NODE_ENV` | `apps/discordBot/src/config/env.ts`, `packages/shared/src/utils/logger.ts` and the API's `validateEnvironment`; Compose passes it to `api`, `site` and `discord-bot` | No | Defaults to `production`. The API accepts only `development`, `production` or `test`. Set to `development` to enable `debug` logging in the bot. |
-| `DATABASE_CONNECTION_STRING` | `packages/database/src/env.ts` and `packages/database/prisma.config.ts`; Compose passes it to `api` and `migrate` | Yes, for Compose and database work | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The API validates it when present but does not query the database yet; the site does not receive it. |
+| `NODE_ENV` | `apps/discordBot/src/config/env.ts`, `packages/shared/src/utils/logger.ts` and the API's `validateEnvironment`; Compose passes it to `server`, `site` and `discord-bot` | No | Defaults to `production`. The API accepts only `development`, `production` or `test`. Set to `development` to enable `debug` logging in the bot. |
+| `DATABASE_CONNECTION_STRING` | `packages/database/src/env.ts` and `packages/database/prisma.config.ts`; Compose passes it to `server` and `migrate` | Yes, for Compose and database work | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The API validates it when present but does not query the database yet; the site does not receive it. |
 | `HOST` | API `validateEnvironment` via `ConfigService` | No | Interface the API binds to, default `0.0.0.0`; Compose sets it explicitly for container access. |
 | `PORT` | API `validateEnvironment` via `ConfigService` | No | TCP port the API listens on, default `3000`; Compose fixes it to `3001` for the nginx upstream. |
 | `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Observe ingestion credentials. Without them the agent reports that it is unconnected and sends no telemetry. |
@@ -75,7 +75,7 @@ not update it.
 ### API configuration
 
 The API uses a fourth path: `ConfigModule.forRoot({ isGlobal: true, validate })`
-calls `validateEnvironment` from `apps/api/src/config/environment.ts`. It reads an
+calls `validateEnvironment` from `apps/server/src/config/environment.ts`. It reads an
 optional `.env` from the process working directory (none is baked into the image),
 validates only the variables the API owns and exposes the normalized result through
 `ConfigService`. `NODE_ENV` must be `development`, `production` or `test`; `PORT`
@@ -99,7 +99,10 @@ variables` when it is missing or empty. That message is historical; the variable
 actually read is `DATABASE_CONNECTION_STRING`. The live `process.env` value wins
 over the `ENV` snapshot, which can be captured at build time.
 
-The `database` barrel (`packages/database/src/index.ts`) re-exports the `prisma`
+The generator writes the client to `generated/client`, declared as a package
+export subpath (`database/prisma`), and `src/client.ts` is the single relay from
+which all database modules import Prisma symbols. The barrel
+(`packages/database/src/index.ts`) re-exports that surface plus the `prisma`
 singleton from `src/setup.ts`. Importing the barrel without a connection string is
 safe: the singleton is a proxy that constructs the client only when a property is
 read at runtime.
@@ -115,12 +118,12 @@ file; the older `pnpm.overrides` field in `package.json` is ignored by pnpm 12.
 
 | File | Effect |
 | --- | --- |
-| `package.json` (root) | Workspace scripts: `lint`, `format`, `typecheck` (including `apps/api`), `test`, `test:watch`, `test:coverage`, `docker:*`, and `clear:*`; `prepare` installs Husky hooks |
-| `apps/api/package.json` | `build` (`nest build`), `start`, `start:dev`, `start:prod` (`node dist/main.js`); declares `@nestjs/config`, `shared` and `database` |
+| `package.json` (root) | Workspace scripts: `lint`, `format`, `typecheck` (all workspace packages, including `apps/server`), `test`, `test:watch`, `test:coverage`, `docker:*`, and `clear:*`; `prepare` installs Husky hooks |
+| `apps/server/package.json` | Package name `api`; `build` (`nest build`), `deploy` (`nest deploy`), `start`, `start:dev`, `start:prod` (`node dist/main.js`); declares `@nestjs/config`, `shared` and `database` |
 | `apps/discordBot/package.json` | `dev` (tsx watch), `start` (`node dist/main.js`), `build` (tsc), `docker:build`, `docker:start`; declares `shared` and `database` as workspace dependencies |
 | `apps/site/package.json` | `dev`, `build`, `start` (Next.js); declares only `next`, `react` and `react-dom` |
 | `packages/shared/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, `build`, `prepack`, `prepare: pnpm run build` |
-| `packages/database/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, Prisma scripts (`generate`, `push`, `migrate`, `studio`, `format`, `prebuild`), `build` (clears `dist`, then `tsc -p tsconfig.build.json`), `prepack`, `prepare: pnpm run build` |
+| `packages/database/package.json` | `dist/index.js` entry point and a `./prisma` subpath exposing `generated/client/index.js` through the `exports` map, `files: ["dist", "generated"]`, Prisma scripts (`generate`, `push`, `migrate`, `studio`, `format`, `prebuild`), `build` (clears `dist`, then `tsc -p tsconfig.build.json`), `prepack`, `prepare: pnpm run build`; declares `@prisma/client-runtime-utils` alongside the adapter, client and config packages |
 
 ## TypeScript configuration
 
@@ -129,12 +132,12 @@ and `noFallthroughCasesInSwitch`. Each package overrides module settings:
 
 | Config | Module / resolution | Notable options |
 | --- | --- | --- |
-| `apps/api/tsconfig.json` | `nodenext` / `nodenext` | Emits to `dist`, decorators and decorator metadata enabled, `strictPropertyInitialization: false` for Nest injection |
-| `apps/api/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src"]`, excludes specs and `dist` |
+| `apps/server/tsconfig.json` | `nodenext` / `nodenext` | Emits to `dist`, decorators and decorator metadata enabled, `strictPropertyInitialization: false` for Nest injection |
+| `apps/server/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src"]`, excludes specs and `dist` |
 | `apps/discordBot/tsconfig.json` | `nodenext` / `nodenext` | Emits to `dist`, `rootDir: src`, incremental |
 | `packages/shared/tsconfig.json` | `nodenext` / `nodenext` | Emits declarations to `dist`, incremental |
 | `packages/database/tsconfig.json` | `nodenext` / `nodenext` | Declarations, `outDir: dist`, includes `src/` and `prisma.config.ts` (editor/CLI use) |
-| `packages/database/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src/"]`; the `build` script uses it to emit a flat `dist/` |
+| `packages/database/tsconfig.build.json` | inherits | `rootDir: src`, `include: ["src/"]`, `incremental: false` so no stale build-info survives the `dist` clean; the `build` script uses it to emit a flat `dist/` |
 | `apps/site/tsconfig.json` | `esnext` / `bundler` | `noEmit`, `jsx: react-jsx`, `@/*` path alias to `./src/*` |
 | `tests/tsconfig.json` | `esnext` / `bundler` | `noEmit`, `jsx: react-jsx`, DOM lib, `allowImportingTsExtensions`, type aliases for test-only dependencies |
 
@@ -150,9 +153,11 @@ CommonJS so that `loader.ts` can use `__dirname`. The root package is ESM.
 `eslint.config.mjs` applies JavaScript and TypeScript recommended rules, JSON and
 CSS language plugins, and enforces Prettier as an ESLint error for TypeScript files
 (`prettier/prettier`). It ignores dependency installs, build output, coverage, logs,
-and Next.js working directories. `.prettierrc` holds the Prettier options, and
-`.prettierignore` excludes generated files, lock-related paths, `Dockerfile*`, YAML,
-SQL, and the entire `docs/` directory.
+Next.js working directories, `packages/database/generated/client/` (the
+custom-output Prisma client) and `.opencode/` (local tool artifacts).
+`.prettierrc` holds the Prettier
+options, and `.prettierignore` excludes generated files, lock-related paths,
+`Dockerfile*`, YAML, SQL, and the entire `docs/` directory.
 
 TypeScript uses the official side-by-side setup: `typescript` is aliased to
 `@typescript/typescript6` (the API consumed by typescript-eslint), while
@@ -173,13 +178,13 @@ typescript-eslint supports its API.
 
 ## Container configuration
 
-`docker-compose.yaml` interpolates the root `.env` into the `api`, `db`, `migrate`
-and `discord-bot` services, mounts `./ssl` read-only into `nginx`, and attaches all
-services to the `veyra-net` network. It publishes only ports `80` and `443` of
-`nginx` on the host: port 80 redirects to HTTPS, and port 443 serves both `/` (site)
-and `/api/` (API). The API container listens on a fixed internal port `3001` and is
-not published directly. `nginx/Dockerfile` copies `nginx/nginx.conf` into the image.
-The application Dockerfiles are documented in
+`docker-compose.yaml` interpolates the root `.env` into the `server`, `db`,
+`migrate` and `discord-bot` services, mounts `./ssl` read-only into `nginx`, and
+attaches all services to the `veyra-net` network. It publishes only ports `80` and
+`443` of `nginx` on the host: port 80 redirects to HTTPS, and port 443 serves both
+`/` (site) and `/api/` (API). The `server` container listens on a fixed internal
+port `3001` and is not published directly. `nginx/Dockerfile` copies
+`nginx/nginx.conf` into the image. The application Dockerfiles are documented in
 [Deployment and operations](./deployment.md).
 
 ## Related documents
