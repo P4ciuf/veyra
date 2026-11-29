@@ -5,10 +5,11 @@
  * infrastructure, while the first property access must validate
  * `DATABASE_CONNECTION_STRING`, create the client once and bind methods to it.
  * Every test re-imports the module with `vi.resetModules()` after arranging its
- * boundaries. `@prisma/client` and `@prisma/adapter-pg` are mocked because they
- * are external artifacts requiring a generated client and a database driver;
- * `src/env.ts` is mocked so tests control the import-time snapshot while the
- * live process environment is stubbed independently.
+ * boundaries. The generated client reached through `src/client.ts` and
+ * `@prisma/adapter-pg` are mocked because they are external artifacts requiring
+ * `prisma generate` and a database driver; `src/env.ts` is mocked so tests
+ * control the import-time snapshot while the live process environment is
+ * stubbed independently.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +23,9 @@ const mocks = vi.hoisted(() => ({
   env: { databaseUrl: undefined as string | undefined },
 }));
 
-vi.mock("@prisma/client", () => ({ PrismaClient: mocks.PrismaClient }));
+vi.mock("../../packages/database/generated/client/index.js", () => ({
+  PrismaClient: mocks.PrismaClient,
+}));
 
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
 

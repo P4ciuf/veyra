@@ -48,3 +48,6 @@ ssl/*.srl
 .next/
 /out/
 next-env.d.ts
+
+# prisma
+generated/

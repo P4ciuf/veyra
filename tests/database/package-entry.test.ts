@@ -83,6 +83,19 @@ describe("database package entry point", () => {
     expect(manifest.scripts?.prepack).toBe("pnpm run build");
   });
 
+  it("exposes the generated client through the ./prisma subpath and packs it", () => {
+    const manifest = readDatabaseManifest();
+    const exports = manifest.exports as Record<string, Record<string, string>> | undefined;
+
+    expect(exports?.["./prisma"]).toMatchObject({
+      types: "./generated/client/index.d.ts",
+      import: "./generated/client/index.js",
+      require: "./generated/client/index.js",
+      default: "./generated/client/index.js",
+    });
+    expect(manifest.files).toContain("generated");
+  });
+
   it("does not invoke a nested pnpm install from its prepare script", () => {
     expect(readDatabaseManifest().scripts?.prepare).not.toContain("pnpm i");
   });

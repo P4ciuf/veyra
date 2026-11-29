@@ -1,4 +1,4 @@
-import { Account, Prisma, VerificationToken } from "..";
+import { Account, Prisma, VerificationToken } from "../client";
 
 /**
  * Non-secret user fields joined to an auth-owned row.

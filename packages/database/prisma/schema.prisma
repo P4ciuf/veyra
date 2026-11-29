@@ -1,6 +1,10 @@
 // Generates the JavaScript client consumed by `database/src/setup.ts`.
+// The custom output keeps the generated declarations inside this package: pnpm
+// gives injected workspace copies their own dependency graph, so a re-export
+// through `@prisma/client` would point consumers at an ungenerated copy.
 generator client {
   provider = "prisma-client-js"
+  output   = "../generated/client"
 }
 
 // The URL is intentionally absent: Prisma 7 reads it from

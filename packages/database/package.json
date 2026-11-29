@@ -10,10 +10,17 @@
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./prisma": {
+      "types": "./generated/client/index.d.ts",
+      "import": "./generated/client/index.js",
+      "require": "./generated/client/index.js",
+      "default": "./generated/client/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "generated"
   ],
   "scripts": {
     "format": "prisma format",
@@ -33,6 +40,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@prisma/client-runtime-utils": "7.10.1",
     "@prisma/config": "7.10.1",
     "argon2": "^0.45.2"
   }

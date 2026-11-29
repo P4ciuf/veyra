@@ -25,3 +25,4 @@ eslint.config.mjs
 .prettierignore
 vitest.config.js
 **/*.md
+generated/

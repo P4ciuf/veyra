@@ -1,4 +1,4 @@
-import { Prisma } from "..";
+import { Prisma } from "../client";
 import { safeUserSelect } from "./auth";
 
 /**

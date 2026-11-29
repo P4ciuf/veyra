@@ -17,15 +17,19 @@ const __dirname = dirname(__filename);
 export default defineConfig([
   {
     // Skipped entirely: dependency installs, build and generated output,
-    // test/log artifacts, and Next.js working directories.
+    // test/log artifacts, and Next.js working directories. The Prisma client has
+    // a custom output that is not named `dist`, so it needs its own entry.
+    // `.opencode/` holds local tool artifacts, not repository sources.
     ignores: [
       "**/.next/**",
+      ".opencode/**",
       "**/node_modules/**",
       "**/dist/**",
       "**/build/**",
       "**/out/**",
       "**/logs/**",
       "**/coverage/**",
+      "packages/database/generated/**",
     ],
   },
 

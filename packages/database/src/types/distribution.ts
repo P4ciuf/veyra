@@ -1,4 +1,4 @@
-import { Prisma } from "..";
+import { Prisma } from "../client";
 
 /**
  * Input for `createDistribution`: display metadata, the generated archive

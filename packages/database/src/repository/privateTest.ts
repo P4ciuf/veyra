@@ -1,4 +1,4 @@
-import { Prisma, PrivateTestCategory, PrivateTestChannel } from "..";
+import { Prisma, PrivateTestCategory, PrivateTestChannel } from "../client";
 import { prisma } from "../setup";
 import {
   CreatePrivateTestCategory,

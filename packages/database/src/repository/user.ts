@@ -1,4 +1,4 @@
-import { Prisma } from "..";
+import { Prisma } from "../client";
 import { createHash, verifyHash } from "../hash";
 import { prisma } from "../setup";
 import {

@@ -1,4 +1,4 @@
-import { AuthorizationRequest, Prisma } from "..";
+import { AuthorizationRequest, Prisma } from "../client";
 import { prisma } from "../setup";
 import {
   AuthorizationRequestFilter,

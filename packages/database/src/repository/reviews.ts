@@ -1,4 +1,5 @@
-import { CreateReview, FullReview, Prisma } from "..";
+import { Prisma } from "../client";
+import { CreateReview, FullReview } from "../types";
 import { prisma } from "../setup";
 
 /**

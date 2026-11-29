@@ -1,4 +1,4 @@
-import { Bot, BotCategory, BotVersion, Prisma } from "..";
+import { Bot, BotCategory, BotVersion, Prisma } from "../client";
 import { prisma } from "../setup";
 import {
   BotCategoryFilter,

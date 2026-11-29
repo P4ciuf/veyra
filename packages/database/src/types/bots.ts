@@ -1,4 +1,4 @@
-import { Prisma } from "..";
+import { Prisma } from "../client";
 
 /** Scalar attributes required to register a catalog category. */
 type CreateBotCategory = Pick<Prisma.BotCategoryCreateInput, "name">;

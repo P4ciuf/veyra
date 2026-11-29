@@ -1,4 +1,4 @@
-import { Prisma, Reviews } from "..";
+import { Prisma, Reviews } from "../client";
 
 /** Input for `createReview`: the reviewer's Discord id, star count and text. */
 type CreateReview = Pick<Reviews, "discordUserId" | "stars" | "content">;

@@ -1,4 +1,5 @@
-import { CreateWarn, Prisma, Warn } from "..";
+import { Prisma, Warn } from "../client";
+import { CreateWarn } from "../types";
 import { prisma } from "../setup";
 
 /**

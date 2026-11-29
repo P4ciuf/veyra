@@ -1,4 +1,4 @@
-import { Prisma } from "..";
+import { Prisma } from "../client";
 
 /** Input for a private-test category: its Discord id and its owner's Discord id. */
 type CreatePrivateTestCategory = Pick<

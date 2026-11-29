@@ -1,4 +1,4 @@
-import { Prisma, User } from "..";
+import { Prisma, User } from "../client";
 
 /** Full `User` shape without the `passwordHash` credential. */
 type SafeUser = Omit<User, "passwordHash">;

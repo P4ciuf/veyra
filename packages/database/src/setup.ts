@@ -10,7 +10,7 @@
  * property access instead.
  */
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "./client";
 import { ENV } from "./env";
 
 /** The real client, created once on first use. */

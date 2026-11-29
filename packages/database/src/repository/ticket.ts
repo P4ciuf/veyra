@@ -1,5 +1,6 @@
-import { CreateTicket, Prisma, Ticket, TicketMessage, TotalTicket, UpdateTicket } from "..";
+import { Prisma, Ticket, TicketMessage } from "../client";
 import { prisma } from "../setup";
+import { CreateTicket, TotalTicket, UpdateTicket } from "../types";
 
 // Delegates are read inside each function: reading one resolves the lazy client,
 // so a module-level alias would initialize the database at barrel import time.

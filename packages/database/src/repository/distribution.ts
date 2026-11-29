@@ -1,5 +1,6 @@
-import { CreateDistribution, Distribution, Prisma } from "..";
+import { Distribution, Prisma } from "../client";
 import { prisma } from "../setup";
+import { CreateDistribution } from "../types";
 
 /**
  * Creates a distribution row and connects it to a bot, a version and, when a

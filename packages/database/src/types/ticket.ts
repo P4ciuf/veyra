@@ -1,4 +1,4 @@
-import { Prisma, Ticket } from "..";
+import { Prisma, Ticket } from "../client";
 
 /**
  * Input for `createTicket`: Discord channel id, user id, type, reason and status.
