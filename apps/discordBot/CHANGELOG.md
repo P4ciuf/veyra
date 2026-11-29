@@ -1,5 +1,12 @@
 # discord-bot
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [[`be72c5a`](https://github.com/P4ciuf/veyra/commit/be72c5aa0651b0a2dd03212bbaa82f3a444c6daa)]:
+  - database@1.0.1
+
 ## 0.2.1
 
 ### Patch Changes

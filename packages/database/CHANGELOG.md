@@ -1,5 +1,11 @@
 # database
 
+## 1.0.1
+
+### Patch Changes
+
+- [`be72c5a`](https://github.com/P4ciuf/veyra/commit/be72c5aa0651b0a2dd03212bbaa82f3a444c6daa) Thanks [@P4ciuf](https://github.com/P4ciuf)! - Align catalog-bot input types with the generated client after migration `20261128120000`: bots no longer carry release fields and releases use `repositoryUrl` instead of `filePath`/`changelog`.
+
 ## 1.0.0
 
 ### Major Changes
