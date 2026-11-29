@@ -1,5 +1,13 @@
 # api
 
+## 0.1.1
+
+### Patch Changes
+
+- Repair the build configuration after the API directory rename: the root `typecheck` script and the API Dockerfile now use `apps/server`, Compose and nginx consistently use the `server` service name, and the bot Dockerfile copies the `database` workspace so `pnpm deploy` can pack it with its prepack build. ESLint now ignores the generated Prisma client and local `.opencode/` artifacts.
+- Updated dependencies [[`be72c5a`](https://github.com/P4ciuf/veyra/commit/be72c5aa0651b0a2dd03212bbaa82f3a444c6daa)]:
+  - database@1.0.1
+
 ## 0.1.0
 
 ### Minor Changes

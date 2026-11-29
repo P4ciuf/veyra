@@ -1,11 +1,49 @@
 # Changelog
 
+## 1.0.1
+
+### Patch Changes
+
+- Repair the build configuration after the API directory rename: the root `typecheck` script and the API Dockerfile now use `apps/server`, Compose and nginx consistently use the `server` service name, and the bot Dockerfile copies the `database` workspace so `pnpm deploy` can pack it with its prepack build. ESLint now ignores the generated Prisma client and local `.opencode/` artifacts.
+
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- 2026-11-29 — Completed a repository-wide documentation and comment pass. Added
+  the missing file-level JSDoc to the `repository/` and `types/` barrels in
+  `packages/database`; that pass changed no application code, formatting or tests.
+  Every guide, policy, skill and API note was re-checked against the code and
+  aligned with the NestJS service now living in `apps/server` (package name `api`).
+- 2026-11-29 — Documented the custom-output Prisma client, its
+  `packages/database/src/client.ts` relay and the `./prisma` package export, plus
+  the Better Auth schema changes (`User.passwordHash` nullable and
+  `User.authEmailVerified`). Corrected the test inventory to 39 files / 269 tests
+  and the `database` package `files` whitelist.
+
+### Removed
+
+- 2026-11-29 — Removed documentation references to the deleted `apps/api`
+  directory, its test folder and its Dockerfile path. Historical release entries
+  are kept as records of the code at the time they describe.
+
+### Fixed
+
+- 2026-11-29 — Repaired the build configuration after the API directory rename:
+  the root `typecheck` script and the API Dockerfile now use `apps/server`, and
+  Compose, the container name and the nginx upstream consistently use `server`
+  (`veyra-server`, `veyra_server:3001`). The npm package stays `api`. Three
+  regression assertions were added to `tests/nginx/nginx-config.test.ts`.
+- 2026-11-29 — The bot Dockerfile now copies the whole `packages/database`
+  workspace, so `pnpm deploy` can pack the injected dependency with its
+  `prepack` build. ESLint ignores `packages/database/generated/client/` and the
+  local `.opencode/` artifacts. `lint`, `typecheck`, `pnpm -r build` and all 269
+  tests now pass; documentation was updated accordingly.
 
 ## [v1.0.0] - 2026-11-28
 
@@ -189,7 +227,7 @@ per-entry dates are available. Later work is recorded in the sections above.
 - Database package (`database`): a Prisma 7 data layer with `@prisma/adapter-pg`, a `DATABASE_CONNECTION_STRING` guard and PostgreSQL client singleton, a barrel re-exporting the generated client and `PrismaPg` (the lazy `prisma` singleton came later), models for users, bots and categories, bot-add and developer-authorization requests, tickets and ticket messages, reviews, warnings and private test categories/channels with their enums, and an initial migration. Both applications declare the package as a dependency; the auth routes that later imported it were removed on 2026-11-28, so no application imports it today.
 - Bot submission standard: the Veyra Bot Metadata Specification 1.0 (`docs/specifications/bot-metadata.md`), the matching `veyra.json` JSON Schema (Draft 2020-12) in `schemas/`, the Veyra Bot Standard (VBS 1.0.0) with templates for `global_settings.json`, `.env.example`, `Dockerfile`, README and license, and `docs/ADDING_BOTS.md`.
 - Documentation: a `docs/` index and guides for getting started, architecture, modules and API reference, the data model, configuration, development workflow, testing and deployment, plus a brand-identity and design-system section covering logo usage, tokens, components, layouts and accessibility.
-- Test suite (`tests/`): 17 root-level Vitest files at that point (38 in the current working tree, including `tests/apps/api/` and `tests/nginx/`) covering bot configuration, loader, client, shutdown and boot, site health route, layout, page and Next configuration, database environment, client setup, barrel exports and Prisma configuration, the shared logger and exports, and Ajv validation of the `veyra.json` schema, with loader fixtures and shared resolution aliases.
+- Test suite (`tests/`): 17 root-level Vitest files at that point (39 in the current working tree, including `tests/apps/server/` and `tests/nginx/`) covering bot configuration, loader, client, shutdown and boot, site health route, layout, page and Next configuration, database environment, client setup, barrel exports and Prisma configuration, the shared logger and exports, and Ajv validation of the `veyra.json` schema, with loader fixtures and shared resolution aliases.
 - CI and Git automation: a GitHub Actions workflow triggered by pushes to `main` and pull requests that installs with `--frozen-lockfile` and runs lint, typecheck, `pnpm -r build` and tests, plus Husky `pre-commit` (lint-staged) and `pre-push` (typecheck and test) hooks.
 - Deployment configuration: multi-stage Docker images for the site and bot, an nginx image, a Compose stack with PostgreSQL 18, `migrate`, `api`, site, nginx and bot services with healthchecks and required environment variables, an HTTP reverse proxy with WebSocket upgrade handling, an HTTP-to-HTTPS redirect on port 80, an active TLS listener on 443, and documentation for the gitignored TLS certificate pair.
 
