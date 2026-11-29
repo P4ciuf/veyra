@@ -3,7 +3,9 @@
 /// established; relations that require a Discord id point at it. `emailVerified`
 /// and `image` were written by the retired NextAuth adapter when it created a
 /// user from an OAuth profile, while the platform-specific `avatarUrl` mirrors
-/// `image` for the existing site conventions.
+/// `image` for the existing site conventions. Better Auth maps its boolean
+/// `emailVerified` field to `authEmailVerified` so the legacy timestamp is kept,
+/// and stores credential hashes on Better Auth accounts instead of `passwordHash`.
 model User {
   id        String  @id @default(cuid())
   /// Nullable Discord snowflake id used as the foreign key by tickets, reviews, warns and requests.
@@ -17,10 +19,13 @@ model User {
   email         String    @unique
   /// Email-verification timestamp from the retired NextAuth flow; reset to null whenever the email changes.
   emailVerified DateTime?
+  /// Boolean mirror of the Better Auth `emailVerified` field; the legacy timestamp above is unchanged.
+  authEmailVerified Boolean @default(false)
   /// Avatar URL originally written from the OAuth provider profile; no current code writes it after the site auth was removed.
   image         String?
-  /// Argon2 password hash; required for every user, including those without a Discord id.
-  passwordHash  String
+  /// Argon2 password hash written by the legacy user repository. Better Auth users
+  /// keep their hash on `BetterAuthAccount.password`, so this column is nullable.
+  passwordHash  String?
 
   authorizedDeveloper Boolean   @default(false)
   role                UserRoles @default(USER)

@@ -100,6 +100,15 @@ describe("bot version and distribution data model", () => {
     expect(user).toContain("distributions         Distribution[]");
   });
 
+  it("keeps the legacy verification timestamp alongside the Better Auth fields", () => {
+    const user = modelBlock(userSchema, "User");
+
+    expect(user).toMatch(/\n\s{2}emailVerified\s+DateTime\?\n/);
+    expect(user).toMatch(/\n\s{2}authEmailVerified\s+Boolean\s+@default\(false\)\n/);
+    // Better Auth stores credentials on its own account, so the legacy column is nullable.
+    expect(user).toMatch(/\n\s{2}passwordHash\s+String\?\n/);
+  });
+
   it("provides an additive migration with the matching tables, indexes and constraints", () => {
     expect(migration).toContain('CREATE TABLE "BotVersion"');
     expect(migration).toContain('CREATE TABLE "Distribution"');

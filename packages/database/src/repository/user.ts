@@ -116,6 +116,12 @@ async function updateUser(userId: string, data: Partial<UserUpdate>): Promise<Sa
       );
     }
 
+    // Better Auth users keep their credential hash on BetterAuthAccount.password,
+    // so a user row without a legacy hash has no local password to verify.
+    if (!user.passwordHash) {
+      throw new Error("actualPassword is incorrect");
+    }
+
     const passwordHash = await verifyHash(actualPassword, user.passwordHash);
 
     if (!passwordHash) throw new Error("actualPassword is incorrect");
