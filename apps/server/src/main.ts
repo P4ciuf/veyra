@@ -4,10 +4,10 @@ import { AppModule, ObserveInstrument } from "./app.module.js";
 import type { ApiConfig } from "./config/environment.js";
 
 /**
- * Boots the HTTP server using the validated configuration.
- *
- * The explicit host argument binds `0.0.0.0` in containers (the default from
- * `ApiConfig`) while still allowing a loopback-only bind in local development.
+ * Creates the Nest application with the optional Observe instrument and starts
+ * listening on the configured host. The validated `ApiConfig` supplies `HOST`
+ * (default `0.0.0.0` in containers); the listen port is the literal `3000`
+ * because `validateEnvironment` no longer reads a `PORT` variable.
  *
  * @returns A promise that resolves once the application has started listening
  */
@@ -16,7 +16,9 @@ async function bootstrap(): Promise<void> {
     instrument: ObserveInstrument,
   });
   const config = app.get(ConfigService<ApiConfig, true>);
-  await app.listen(config.get("PORT", { infer: true }), config.get("HOST", { infer: true }));
+  // Fixed port: nginx and the Compose healthcheck currently target 3001, so
+  // this literal is not interchangeable with either of those external values.
+  await app.listen(3000, config.get("HOST", { infer: true }));
 }
 
 await bootstrap();

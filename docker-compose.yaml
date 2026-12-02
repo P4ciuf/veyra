@@ -44,15 +44,18 @@ services:
     container_name: veyra-server
     restart: unless-stopped
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
-      HOST: 0.0.0.0
-      # The container port is fixed so the nginx upstream always resolves to
-      # the same address; nginx is the only public entry point to the server.
-      PORT: 3001
       DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is not defined in the .env file}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?DISCORD_CLIENT_ID is not defined in the .env file}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?DISCORD_CLIENT_SECRET is not defined in the .env file}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?GITHUB_CLIENT_ID is not defined in the .env file}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?GITHUB_CLIENT_SECRET is not defined in the .env file}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is not defined in the .env file}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is not defined in the .env file}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
       OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
       OBSERVE_SERVICE_ID: ${OBSERVE_SERVICE_ID:-api}
+      HOST: 0.0.0.0
+      NODE_ENV: ${NODE_ENV:-production}
     networks:
       - veyra-net
     depends_on:
@@ -121,10 +124,8 @@ services:
     networks:
       - veyra-net
     depends_on:
-      site:
+      server:
         condition: service_healthy
-    # No healthcheck: the bot exposes no HTTP server, so a TCP probe on :3001
-    # would always report unhealthy.
 
 networks:
   veyra-net:

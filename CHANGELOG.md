@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+
+### Major Changes
+
+- Rework the server environment contract: remove `PORT` from `ApiConfig` and hardcode the listen port to 3000 in `main.ts`, require the Discord, GitHub and Google OAuth credentials in Compose, rename the workspace package from `api` to `server`, and make nginx depend on the healthy `server` container instead of `site`. Deployments that set `PORT` or rely on the old package name must be updated.
+
+### Minor Changes
+
+- Build the public website: shared navbar and footer, home, features, support and legal pages, plus a Docs category with user-facing guides. Reviews are shown as explicitly labelled placeholder data until real review data exists.
+- Finalize the public site: add Submit Bot and a clearly marked disabled Dashboard action to the shared navbar, explain both support channels, remove the pricing route, restyle the documented distribution steps, and add per-page SEO metadata, robots, sitemap and security headers.
+
 ## 1.0.1
 
 ### Patch Changes
@@ -15,6 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 2026-12-01 — Completed a repository-wide documentation and comment pass with no
+  application code, formatting or test changes. Corrected stale JSDoc in the API
+  environment validator and bootstrap (the validator no longer reads `PORT`), the
+  bot loader/client/event comments, the shared logger formatters and the site page
+  metadata comments. Aligned the README, guides and internal API notes with the
+  current code: the npm package is `server`, the API listens on the literal port
+  `3000` while nginx and the Compose healthcheck still target `3001`, and the
+  website serves public pages rather than a placeholder. Recorded the current
+  quality-gate result (`lint` and `pnpm -r build` pass; `typecheck` has three `PORT`
+  errors in a test file; 11 Vitest cases in three files fail) instead of claiming
+  a green baseline.
 - 2026-11-29 — Completed a repository-wide documentation and comment pass. Added
   the missing file-level JSDoc to the `repository/` and `types/` barrels in
   `packages/database`; that pass changed no application code, formatting or tests.
@@ -28,6 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- 2026-12-01 — Removed outdated claims that `PORT` is validated and returned as
+  a normalized string, that `main.ts` reads it from `ConfigService`, that the
+  package is named `api`, that the site shows only a placeholder page, and that
+  all quality checks pass. They were inaccurate for the current code; historical
+  entries remain as records of their time.
 - 2026-11-29 — Removed documentation references to the deleted `apps/api`
   directory, its test folder and its Dockerfile path. Historical release entries
   are kept as records of the code at the time they describe.

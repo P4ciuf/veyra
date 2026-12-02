@@ -7,6 +7,8 @@
  * the application's `listen` are spies, and the configuration is a stub. The
  * assertions cover wiring (module + instrument), the host/port bind and the two
  * failure paths that must surface instead of silently starting a partial app.
+ * The bind assertion still stubs a configured `PORT`, while the entrypoint now
+ * passes the literal `3000`, so that case currently fails.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

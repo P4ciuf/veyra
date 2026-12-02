@@ -4,19 +4,38 @@ export type ApiNodeEnv = "development" | "production" | "test";
 /**
  * Environment-derived configuration exposed through `ConfigService`.
  *
- * Optional values stay optional on purpose: the API runs without telemetry and
- * without a database connection in development, so neither is a startup
- * requirement. `ConfigModule` injects the validated object into `ConfigService`.
+ * Every key consumed by `ConfigService.get` must appear here so Nest can infer
+ * its value type. Credentials are typed as strings to keep Nest's accessor types
+ * simple, but `validateEnvironment` returns `undefined` for absent or blank
+ * values: validation normalizes them instead of rejecting them, so development
+ * runs need no telemetry or database connection. `ConfigModule` injects the
+ * validated object into `ConfigService`. `PORT` is deliberately absent: the
+ * server's listen port is currently fixed in `main.ts`.
  */
 export interface ApiConfig {
-  /** Runtime mode; defaults to `production`. */
-  NODE_ENV: ApiNodeEnv;
+  /** PostgreSQL connection string consumed by the `database` workspace package; may be absent locally. */
+  DATABASE_CONNECTION_STRING: string;
+
+  /** Discord application ID validated for presence; no current route consumes it. */
+  DISCORD_CLIENT_ID: string;
+  /** Discord OAuth client secret validated for presence; no current route consumes it. */
+  DISCORD_CLIENT_SECRET: string;
+
+  /** GitHub OAuth client ID validated for presence; no current route consumes it. */
+  GITHUB_CLIENT_ID: string;
+  /** GitHub OAuth client secret validated for presence; no current route consumes it. */
+  GITHUB_CLIENT_SECRET: string;
+
+  /** Google OAuth client ID validated for presence; no current route consumes it. */
+  GOOGLE_CLIENT_ID: string;
+  /** Google OAuth client secret validated for presence; no current route consumes it. */
+  GOOGLE_CLIENT_SECRET: string;
+
   /** Interface the HTTP server binds to; defaults to `0.0.0.0` for containers. */
   HOST: string;
-  /** TCP port the HTTP server listens on; defaults to `3000`. */
-  PORT: number;
-  /** PostgreSQL connection string consumed by the `database` workspace package. */
-  DATABASE_CONNECTION_STRING?: string;
+  /** Runtime mode; defaults to `production`. */
+  NODE_ENV: ApiNodeEnv;
+
   /** Observe ingestion key; telemetry stays unconnected when it is absent. */
   OBSERVE_APP_KEY?: string;
   /** Observe ingestion secret paired with `OBSERVE_APP_KEY`. */
@@ -25,6 +44,7 @@ export interface ApiConfig {
   OBSERVE_SERVICE_ID: string;
 }
 
+/** Runtime modes accepted by the validator, used to build one aggregated error. */
 const NODE_ENVS: readonly string[] = ["development", "production", "test"];
 
 /**
@@ -54,15 +74,18 @@ function readString(
  * Validates and normalizes the process environment for `ConfigModule.forRoot`.
  *
  * Only the variables this app owns are validated; `ConfigModule` still exposes
- * other `process.env` values to consumers. Blank optional values become
- * `undefined` instead of empty credentials.
+ * other `process.env` values to consumers. Blank credentials become `undefined`
+ * instead of empty strings. `NODE_ENV`, `HOST` and `OBSERVE_SERVICE_ID` fall back
+ * to `production`, `0.0.0.0` and `api`. `PORT` is not read: the listen port is
+ * fixed in `main.ts`. All validation errors are collected before throwing.
  *
  * @param config - Raw environment variables from `process.env` and `.env` files
- * @returns A typed, normalized configuration object
- * @throws {Error} When a known variable has an unsupported value
+ * @returns A typed, normalized configuration object; credentials may be `undefined` at runtime even though the interface types them as strings
+ * @throws {Error} When `NODE_ENV` is unsupported or a known variable is not a string; the message lists every collected error
  * @example
- * validateEnvironment({ PORT: "3001", HOST: "0.0.0.0" });
- * // → { NODE_ENV: "production", HOST: "0.0.0.0", PORT: 3001, ... }
+ * validateEnvironment({ NODE_ENV: " test ", HOST: " 0.0.0.0 " });
+ * // → { NODE_ENV: "test", HOST: "0.0.0.0", OBSERVE_SERVICE_ID: "api",
+ * //     DATABASE_CONNECTION_STRING: undefined, DISCORD_CLIENT_ID: undefined, ... }
  */
 export function validateEnvironment(config: Record<string, unknown>): ApiConfig {
   const errors: string[] = [];
@@ -75,13 +98,13 @@ export function validateEnvironment(config: Record<string, unknown>): ApiConfig 
   const host = readString(config, "HOST", errors) ?? "0.0.0.0";
   if (host.length === 0) errors.push("HOST must not be empty");
 
-  const portValue = readString(config, "PORT", errors) ?? "3000";
-  const port = Number(portValue);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    errors.push("PORT must be an integer between 1 and 65535");
-  }
-
   const databaseUrl = readString(config, "DATABASE_CONNECTION_STRING", errors);
+  const discordClientId = readString(config, "DISCORD_CLIENT_ID", errors);
+  const discordClientSecret = readString(config, "DISCORD_CLIENT_SECRET", errors);
+  const githubClientId = readString(config, "GITHUB_CLIENT_ID", errors);
+  const githubClientSecret = readString(config, "GITHUB_CLIENT_SECRET", errors);
+  const googleClientId = readString(config, "GOOGLE_CLIENT_ID", errors);
+  const googleClientSecret = readString(config, "GOOGLE_CLIENT_SECRET", errors);
   const observeAppKey = readString(config, "OBSERVE_APP_KEY", errors);
   const observeAppSecret = readString(config, "OBSERVE_APP_SECRET", errors);
   const observeServiceId = readString(config, "OBSERVE_SERVICE_ID", errors) ?? "api";
@@ -90,11 +113,22 @@ export function validateEnvironment(config: Record<string, unknown>): ApiConfig 
     throw new Error(`Invalid API environment configuration: ${errors.join("; ")}`);
   }
 
+  // The `as string` casts keep ConfigService accessor types narrow; readString
+  // has already normalized absent and blank credentials to `undefined` at runtime.
   return {
+    DATABASE_CONNECTION_STRING: databaseUrl as string,
+
+    DISCORD_CLIENT_ID: discordClientId as string,
+    DISCORD_CLIENT_SECRET: discordClientSecret as string,
+
+    GITHUB_CLIENT_ID: githubClientId as string,
+    GITHUB_CLIENT_SECRET: githubClientSecret as string,
+
+    GOOGLE_CLIENT_ID: googleClientId as string,
+    GOOGLE_CLIENT_SECRET: googleClientSecret as string,
+
+    HOST: host as string,
     NODE_ENV: nodeEnv as ApiNodeEnv,
-    HOST: host,
-    PORT: port,
-    DATABASE_CONNECTION_STRING: databaseUrl,
     OBSERVE_APP_KEY: observeAppKey,
     OBSERVE_APP_SECRET: observeAppSecret,
     OBSERVE_SERVICE_ID: observeServiceId,

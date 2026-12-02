@@ -93,8 +93,29 @@ describe("compose server publication", () => {
 
   it("keeps the server unpublished on the host and pins its container port", () => {
     expect(serverService).toContain("PORT: 3001");
+    expect(serverService).toContain("HOST: 0.0.0.0");
     expect(serverService).toContain("dockerfile: apps/server/Dockerfile");
     expect(serverService).not.toMatch(/^\s+ports:/m);
+  });
+
+  it("passes the required database URL and OAuth credentials to the server", () => {
+    for (const key of [
+      "DATABASE_CONNECTION_STRING",
+      "DISCORD_CLIENT_ID",
+      "DISCORD_CLIENT_SECRET",
+      "GITHUB_CLIENT_ID",
+      "GITHUB_CLIENT_SECRET",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+    ]) {
+      expect(serverService).toMatch(new RegExp(`${key}: \\$\\{${key}:\\?`));
+    }
+  });
+
+  it("passes optional Observe credentials with the documented defaults", () => {
+    expect(serverService).toContain("OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}");
+    expect(serverService).toContain("OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}");
+    expect(serverService).toContain("OBSERVE_SERVICE_ID: ${OBSERVE_SERVICE_ID:-api}");
   });
 
   it("waits for the server healthcheck before starting nginx", () => {

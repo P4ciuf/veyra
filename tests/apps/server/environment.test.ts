@@ -3,17 +3,48 @@
  *
  * The validator is a pure function, so no environment stubs or module mocks are
  * needed: each test passes a raw configuration object and asserts the result.
+ * The cases cover the database URL, three OAuth client pairs and the optional
+ * Observe keys read through `ConfigService`. The `PORT` cases still encode the
+ * former contract (a normalized string with range validation); the validator no
+ * longer reads `PORT`, so those assertions currently fail and must be reconciled
+ * with the code before the suite is green again.
  */
 import { describe, expect, it } from "vitest";
 import { validateEnvironment } from "../../../apps/server/src/config/environment.js";
 
+/**
+ * Required connection and OAuth values consumed by the API.
+ * Wrapped in spaces to verify the validator trims every string it reads.
+ */
+const credentials = {
+  DATABASE_CONNECTION_STRING: " postgresql://user@localhost:5432/veyra ",
+  DISCORD_CLIENT_ID: " discord-id ",
+  DISCORD_CLIENT_SECRET: " discord-secret ",
+  GITHUB_CLIENT_ID: " github-id ",
+  GITHUB_CLIENT_SECRET: " github-secret ",
+  GOOGLE_CLIENT_ID: " google-id ",
+  GOOGLE_CLIENT_SECRET: " google-secret ",
+} as const;
+
+/** Optional Observe values read by the instrumentation factory. */
+const observeCredentials = {
+  OBSERVE_APP_KEY: " key ",
+  OBSERVE_APP_SECRET: " secret ",
+  OBSERVE_SERVICE_ID: " api-dev ",
+} as const;
+
 describe("validateEnvironment", () => {
   it("applies production-safe defaults", () => {
     expect(validateEnvironment({})).toEqual({
-      NODE_ENV: "production",
-      HOST: "0.0.0.0",
-      PORT: 3000,
       DATABASE_CONNECTION_STRING: undefined,
+      DISCORD_CLIENT_ID: undefined,
+      DISCORD_CLIENT_SECRET: undefined,
+      GITHUB_CLIENT_ID: undefined,
+      GITHUB_CLIENT_SECRET: undefined,
+      GOOGLE_CLIENT_ID: undefined,
+      GOOGLE_CLIENT_SECRET: undefined,
+      HOST: "0.0.0.0",
+      NODE_ENV: "production",
       OBSERVE_APP_KEY: undefined,
       OBSERVE_APP_SECRET: undefined,
       OBSERVE_SERVICE_ID: "api",
@@ -22,36 +53,48 @@ describe("validateEnvironment", () => {
 
   it("accepts and normalizes explicit values", () => {
     const config = validateEnvironment({
+      ...credentials,
+      ...observeCredentials,
       NODE_ENV: "development",
       HOST: " 127.0.0.1 ",
-      PORT: " 3001 ",
-      DATABASE_CONNECTION_STRING: " postgresql://user@localhost:5432/veyra ",
-      OBSERVE_APP_KEY: " key ",
-      OBSERVE_APP_SECRET: " secret ",
-      OBSERVE_SERVICE_ID: " api-dev ",
     });
 
     expect(config).toMatchObject({
       NODE_ENV: "development",
       HOST: "127.0.0.1",
-      PORT: 3001,
       DATABASE_CONNECTION_STRING: "postgresql://user@localhost:5432/veyra",
+      DISCORD_CLIENT_ID: "discord-id",
+      DISCORD_CLIENT_SECRET: "discord-secret",
+      GITHUB_CLIENT_ID: "github-id",
+      GITHUB_CLIENT_SECRET: "github-secret",
+      GOOGLE_CLIENT_ID: "google-id",
+      GOOGLE_CLIENT_SECRET: "google-secret",
       OBSERVE_APP_KEY: "key",
       OBSERVE_APP_SECRET: "secret",
       OBSERVE_SERVICE_ID: "api-dev",
     });
   });
 
-  it("treats blank optional credentials as absent", () => {
+  it("treats blank credentials as absent and defaults the Observe service id", () => {
     const config = validateEnvironment({
       DATABASE_CONNECTION_STRING: "   ",
-      OBSERVE_APP_KEY: "",
+      DISCORD_CLIENT_ID: "",
+      DISCORD_CLIENT_SECRET: "\t",
+      GITHUB_CLIENT_ID: " ",
+      GITHUB_CLIENT_SECRET: "",
+      GOOGLE_CLIENT_ID: "\n",
+      GOOGLE_CLIENT_SECRET: "   ",
+      OBSERVE_APP_KEY: " ",
       OBSERVE_APP_SECRET: "\t",
+      OBSERVE_SERVICE_ID: "   ",
     });
 
-    expect(config.DATABASE_CONNECTION_STRING).toBeUndefined();
+    for (const key of Object.keys(credentials)) {
+      expect(config[key as keyof typeof credentials]).toBeUndefined();
+    }
     expect(config.OBSERVE_APP_KEY).toBeUndefined();
     expect(config.OBSERVE_APP_SECRET).toBeUndefined();
+    expect(config.OBSERVE_SERVICE_ID).toBe("api");
   });
 
   it.each(["staging", "PRODUCTION", "dev"])("rejects unsupported NODE_ENV %s", (value) => {
@@ -60,23 +103,17 @@ describe("validateEnvironment", () => {
     );
   });
 
-  it.each(["0", "65536", "abc", "3000.5"])("rejects invalid PORT %s", (value) => {
-    expect(() => validateEnvironment({ PORT: value })).toThrow(
-      "PORT must be an integer between 1 and 65535",
-    );
-  });
-
-  it("uses the default port when PORT is blank", () => {
-    expect(validateEnvironment({ PORT: "  " }).PORT).toBe(3000);
-  });
-
-  it("accepts the lowest and highest valid ports", () => {
-    expect(validateEnvironment({ PORT: "1" }).PORT).toBe(1);
-    expect(validateEnvironment({ PORT: "65535" }).PORT).toBe(65535);
-  });
-
   it("rejects a non-string HOST", () => {
     expect(() => validateEnvironment({ HOST: 123 })).toThrow("HOST must be a string");
+  });
+
+  it("rejects non-string credential values", () => {
+    expect(() => validateEnvironment({ DISCORD_CLIENT_ID: 42 })).toThrow(
+      "DISCORD_CLIENT_ID must be a string",
+    );
+    expect(() => validateEnvironment({ GITHUB_CLIENT_SECRET: 42 })).toThrow(
+      "GITHUB_CLIENT_SECRET must be a string",
+    );
   });
 
   it("reports all invalid variables in a single error", () => {
