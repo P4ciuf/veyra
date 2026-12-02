@@ -22,16 +22,22 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 RUN pnpm --filter site run build
 RUN pnpm --filter site --prod deploy /out
 
-RUN cp -a apps/site/.next/node_modules /out/.next/node_modules
-# These links were generated for the deeper apps/site workspace layout. The
-# deployed package sits two directory levels higher, so drop two "../" segments
-# to make them resolve against /out/node_modules in the runtime stage.
-RUN for link in /out/.next/node_modules/* /out/.next/node_modules/*/*; do \
-      [ -L "$link" ] || continue; \
-      target=$(readlink "$link"); \
-      rm -f "$link"; \
-      ln -s "${target#../../}" "$link"; \
-    done
+# Turbopack does not emit `.next/node_modules` for every build (the current
+# fully prerendered site emits none). Copy it only when present, replacing any
+# copy that `pnpm deploy` already made. These links were generated for the
+# deeper apps/site workspace layout; the deployed package sits two directory
+# levels higher, so drop two "../" segments to resolve against /out/node_modules.
+RUN if [ -d apps/site/.next/node_modules ]; then \
+      mkdir -p /out/.next && \
+      rm -rf /out/.next/node_modules && \
+      cp -a apps/site/.next/node_modules /out/.next/node_modules && \
+      for link in /out/.next/node_modules/* /out/.next/node_modules/*/*; do \
+        [ -L "$link" ] || continue; \
+        target=$(readlink "$link"); \
+        rm -f "$link"; \
+        ln -s "${target#../../}" "$link"; \
+      done; \
+    fi
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production

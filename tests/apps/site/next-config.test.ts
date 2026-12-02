@@ -21,6 +21,9 @@ interface SiteNextConfig {
   turbopack?: {
     rules?: Record<string, unknown>;
   };
+  headers?: () => Promise<
+    Array<{ source: string; headers: Array<{ key: string; value: string }> }>
+  >;
 }
 
 const nextConfig = nextConfigModule as unknown as SiteNextConfig;
@@ -39,5 +42,20 @@ describe("next.config", () => {
       loaders: ["@tailwindcss/turbopack"],
       as: "*.css",
     });
+  });
+
+  it("sets baseline security headers on every route", async () => {
+    expect(nextConfig.headers).toBeTypeOf("function");
+    const rules = await nextConfig.headers?.();
+
+    expect(rules).toHaveLength(1);
+    expect(rules?.[0]?.source).toBe("/:path*");
+    expect(rules?.[0]?.headers).toEqual(
+      expect.arrayContaining([
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ]),
+    );
   });
 });

@@ -8,6 +8,9 @@
  * pragma below) so the rest of the suite keeps running in the cheaper node
  * one.
  *
+ * The root layout also mounts the shared skip link, navbar, main landmark and
+ * footer; one test pins that shell so every public route inherits it.
+ *
  * `next/font/google` is mocked because its real module is a build-time stub
  * (the runtime file is empty and fonts are resolved by the Next.js compiler),
  * so the loaders are asserted through their recorded call arguments and the
@@ -90,6 +93,20 @@ describe("RootLayout", () => {
     );
 
     expect(document.body.className).toBe("min-h-full flex flex-col");
+  });
+
+  it("mounts the shared navigation shell around the route content", () => {
+    render(
+      <RootLayout>
+        <p>route content</p>
+      </RootLayout>,
+    );
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBeTruthy();
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
   it("configures both Google fonts as CSS variables for the latin subset", () => {

@@ -52,6 +52,13 @@ const nextFontGoogle = fileURLToPath(
   new URL("./apps/site/node_modules/next/font/google/index.js", import.meta.url),
 );
 
+// `next/navigation` is a dependency of the site workspace only. The navbar and
+// docs sidebar call `usePathname` from it, so the test process must bind the
+// specifier to the same module id that `vi.mock` uses.
+const nextNavigation = fileURLToPath(
+  new URL("./apps/site/node_modules/next/navigation.js", import.meta.url),
+);
+
 // The site resolves `@/*` through its own tsconfig (Next handles it at build time).
 // Mirror that alias here so root-level tests can import site modules that use it.
 const siteSource = fileURLToPath(new URL("./apps/site/src", import.meta.url));
@@ -86,6 +93,7 @@ export default defineConfig({
       { find: /^react-dom$/, replacement: siteReactDom },
       { find: /^react-dom\/(.*)$/, replacement: `${siteReactDom}/$1` },
       { find: /^next\/font\/google$/, replacement: nextFontGoogle },
+      { find: /^next\/navigation$/, replacement: nextNavigation },
       { find: /^argon2$/, replacement: databaseArgon2 },
       { find: /^@nestjs\/(.*)$/, replacement: `${serverNest}/$1` },
       { find: /^@\//, replacement: `${siteSource}/` },
