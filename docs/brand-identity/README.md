@@ -15,7 +15,7 @@ Veyra is a free and open-source platform for discovering, distributing, configur
 
 This is the **single source of truth** for how Veyra looks and behaves: the website, dashboard, documentation and community platforms. It gives designers and frontend developers a shared set of tokens, component specifications and layout rules so every Veyra surface feels like one coherent, serious software product.
 
-These are target-state specifications, not a description of shipped screens. The implemented site imports `tokens.css` globally from `apps/site/src/app/globals.css`, but no shipped component consumes the `--vy-*` tokens: the authentication screens were removed and the only page is a placeholder (`apps/site/src/app/page.tsx`); the dashboard, catalog and navigation surfaces described here are still to be built. The site loads Geist and Geist Mono through `next/font/google` in `apps/site/src/app/layout.tsx`, but has not mapped them to Tailwind's `font-sans` / `font-mono` utilities; `tokens.css` is imported from `globals.css` rather than linked from HTML.
+These are target-state specifications for the dashboard, catalog and other surfaces that are still to be built. The public website imports `tokens.css` globally from `apps/site/src/app/globals.css`, and its shared components now consume semantic `--vy-*` tokens through the site's CSS classes. The site loads Geist and Geist Mono through `next/font/google` in `apps/site/src/app/layout.tsx`; `globals.css` maps those fonts onto `--vy-font-sans` and `--vy-font-mono`, and imports `tokens.css` rather than linking it from HTML.
 
 ## 3. Brand identity and visual principles
 
@@ -33,6 +33,10 @@ Full detail: [`brand/brand-guidelines.md`](brand/brand-guidelines.md).
 ## 4. Official logo
 
 The Veyra logo is the only approved brand mark: a stylized geometric "V" in a cyan → blue → violet gradient on a transparent background. The committed asset is [`brand/logo.png`](brand/logo.png), a 500×500 RGBA PNG. It must never be redrawn, recolored, distorted, cropped, flattened onto a background, or given effects. Place it directly on an approved Background or Surface without a matte; a dark theme surface is preferred, but white or very light surfaces are allowed in light theme, print and docs (check contrast in each case). The transparent background lets the surface show through. Clear space is 25% of its height; minimum height is 24px.
+
+The public site imports a copy of the same asset as
+`apps/site/src/assets/veyra-logo.png` for its navbar and footer; treat the file in
+this directory as the source of truth and keep both copies identical.
 
 Details: [`brand/logo-usage.md`](brand/logo-usage.md).
 

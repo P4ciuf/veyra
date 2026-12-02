@@ -38,9 +38,9 @@ The experience is designed to be **consistent** between the website and the Disc
 Veyra is in early development: this document describes the **target product**, and most feature sections below are the plan, not current behavior. What exists today:
 
 - **`apps/discordBot`** — the official bot skeleton: environment validation, auto-loading of interaction modules (commands, events, buttons, menus, modals), REST registration of loaded slash commands, an `interactionCreate` dispatcher that routes commands, buttons, menus and modals, and Discord login. There is no distribution flow yet.
-- **`apps/site`** — a Next.js 16 app with a placeholder landing page and a `/api/health` endpoint used by the compose healthcheck. It is the site's only API; the former account, registration and NextAuth endpoints were removed. The project also ships a NestJS service in `apps/server` (package name `api`), exposed under `/api/`.
+- **`apps/site`** — a Next.js 16 app with public home, features, support, legal and docs pages, plus a `/api/health` endpoint used by the compose healthcheck. It is the site's only API; the former account, registration and NextAuth endpoints were removed. The project also ships a NestJS service in `apps/server` (package name `server`), exposed under `/api/`.
 - **`packages/shared`** — workspace package with the logging facade used by the bot.
-- **`packages/database`** — Prisma 7 data layer with a custom-output generated client, the PostgreSQL driver adapter, a lazy `prisma` singleton and typed repositories. No application imports it today; both `discord-bot` and `api` declare it as a dependency without using it.
+- **`packages/database`** — Prisma 7 data layer with a custom-output generated client, the PostgreSQL driver adapter, a lazy `prisma` singleton and typed repositories. No application imports it today; both `discord-bot` and `server` declare it as a dependency without using it.
 - **`docs/` and `schemas/`** — project documentation, the [Veyra Bot Metadata Specification](./docs/specifications/bot-metadata.md), and the official [`veyra.json` JSON Schema](./schemas/bot-metadata.schema.json).
 
 The phased plan for everything else is tracked in [ROADMAP.md](./ROADMAP.md).
@@ -220,7 +220,7 @@ Foundations are complete; package storage and hosting remain open decisions (see
 | Official bot    | TypeScript, discord.js v14, Node.js 24 — skeleton in `apps/discordBot`           |
 | Shared code     | TypeScript workspace package (`packages/shared`), winston logging facade          |
 | Package manager | pnpm 12.23.0                                                                     |
-| Backend / API   | NestJS service in `apps/server` (package `api`, `GET /`, port 3001 in Compose, proxied at `/api/`); the site keeps only `GET /api/health` |
+| Backend / API   | NestJS service in `apps/server` (package `server`, `GET /`, listens on port `3000` in code, proxied at `/api/` by nginx on `server:3001`); the site keeps only `GET /api/health` |
 | Database        | PostgreSQL via Prisma 7 (`packages/database`, used by its repository layer/tests) |
 | Package storage | _TBD_                                                                            |
 | Hosting         | _TBD_                                                                            |
@@ -232,7 +232,7 @@ Foundations are complete; package storage and hosting remain open decisions (see
 ```
 veyra/
 ├── apps/
-│   ├── server/         # NestJS HTTP service (package `api`, port 3001, behind nginx /api/)
+│   ├── server/         # NestJS HTTP service (package `server`, behind nginx /api/)
 │   ├── site/           # official website (Next.js)
 │   └── discordBot/     # official Discord bot
 ├── docs/               # project documentation and guides
@@ -273,19 +273,20 @@ Discord developer portal.
 `pnpm install` runs the workspace `prepare` scripts, which build `packages/shared`
 and generate plus build `packages/database` into its flat `dist/`; a fresh clone is
 therefore runnable after the install. To rebuild explicitly, `pnpm -r build` builds
-every workspace package (`shared`, `database`, `api`, the bot and the site). The bot still
+every workspace package (`shared`, `database`, `server`, the bot and the site). The bot still
 resolves `shared` through the gitignored `packages/shared/dist` output, so keep that
 directory present.
 
 ```bash
-pnpm -r build                   # builds shared, database, api, bot and site
+pnpm -r build                   # builds shared, database, server, bot and site
 pnpm --filter discord-bot dev   # run the bot in watch mode
 ```
 
 Quality commands: `pnpm run lint`, `pnpm run typecheck` (bot, server,
 `packages/shared`, `packages/database`, tests and site), `pnpm run test`, plus
-`pnpm -r build` in CI. All four pass; the API directory is `apps/server` and its
-npm package name is `api`.
+`pnpm -r build` in CI. Lint and build pass; typecheck and 11 tests currently fail
+after the server `PORT` removal. The API directory and its npm package are both
+named `server`; see [docs/testing.md](./docs/testing.md) for the failing cases.
 See [docs/development.md](./docs/development.md) for the complete workflow
 (builds, tests, Git hooks, CI, Docker).
 

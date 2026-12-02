@@ -53,11 +53,11 @@ services are used. See [Deployment and operations](./deployment.md#compose-stack
 pnpm -r build
 ```
 
-This builds `shared`, `database`, `api`, the bot, and the site in dependency order.
-The bot builds with `tsc`, `api` with `nest build`, and the site with `next build`.
+This builds `shared`, `database`, `server`, the bot, and the site in dependency order.
+The bot builds with `tsc`, `server` with `nest build`, and the site with `next build`.
 `database` builds with `tsconfig.build.json`, which emits a flat `dist/` matching its
 declared entry points, and clears stale output first. A fresh `pnpm install` builds
-only `shared` and `database` through their `prepare` scripts; build `api`, the bot
+only `shared` and `database` through their `prepare` scripts; build `server`, the bot
 and the site with `pnpm -r build` before starting them.
 
 ## Run
@@ -68,8 +68,8 @@ and the site with `pnpm -r build` before starting them.
 | Compiled bot (requires a build) | `pnpm --filter discord-bot start` |
 | Website in development mode | `pnpm --filter site dev` |
 | Production website (requires a build) | `pnpm --filter site start` |
-| API in development mode | `pnpm --filter api start:dev` |
-| Production API (requires a build) | `pnpm --filter api start:prod` |
+| API in development mode | `pnpm --filter server start:dev` |
+| Production API (requires a build) | `pnpm --filter server start:prod` |
 
 The package name is `discord-bot` but the folder is `apps/discordBot`. The bot's
 `start` script runs `node dist/main.js`. On startup it logs in, auto-loads any
@@ -79,12 +79,15 @@ interaction modules found under `src/commands`, `src/events`, and
 clone; `src/events` already contains `interactionCreate.ts`, so only the four
 missing paths produce a warning; see [Modules and API reference](./modules.md).
 
-The API serves `GET /` on its configured port (`3001` in Compose) and is reached
-publicly through nginx at `/api/`; see [Internal API notes](./api_documentation.md).
+The API serves `GET /` on port `3000` (fixed in `main.ts`) and is proxied publicly
+through nginx at `/api/`; see [Internal API notes](./api_documentation.md). nginx
+and the Compose healthcheck still target `3001`, so the stack needs that mismatch
+resolved before the Compose deployment is healthy.
 
-The website serves a placeholder landing page at `/` and a JSON health response at
-`/api/health`, which is its only API. The catalog, account and distribution
-features described in the root README are not implemented yet.
+The website serves public home, features, support, legal and docs pages at their
+respective routes, plus a JSON health response at `/api/health`, which is its only
+API. The catalog, account and distribution features described in the root README
+are not implemented yet.
 
 ## Check the installation
 
@@ -96,8 +99,10 @@ pnpm run test
 
 `typecheck` covers the bot, `apps/server`, `packages/shared`, `packages/database`,
 the root-level `tests/` directory and `apps/site`; lint covers the whole repository.
-`pnpm run lint`, `pnpm run typecheck`, `pnpm -r build` and the 39-file Vitest suite
-(269 tests) all pass. The catalog-bot input types use `BotVersion.repositoryUrl` as
+`pnpm run lint` and `pnpm -r build` pass. `pnpm run typecheck` currently fails on
+three `PORT` accesses in `tests/apps/server/environment.test.ts`, and the 62-file,
+342-test Vitest suite has 11 failures in three files; see [Testing](./testing.md).
+The catalog-bot input types use `BotVersion.repositoryUrl` as
 required by migration `20261128120000`. ESLint ignores the generated Prisma client
 and the local `.opencode/` tool artifacts. The `!important` declarations in
 `docs/brand-identity/tokens/tokens.css` are intentional and exempted by the ESLint

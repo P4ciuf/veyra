@@ -30,7 +30,7 @@ The workspace packages also run their own `prepare` scripts during install: `sha
 ## Building the packages
 
 `shared` and the bot compile with plain `tsc`, `database` with
-`tsc -p tsconfig.build.json`, `api` with `nest build`, and all four emit into a
+`tsc -p tsconfig.build.json`, `server` with `nest build`, and all four emit into a
 gitignored `dist/` directory; the site uses `next build`:
 
 ```sh
@@ -42,7 +42,7 @@ The build order matters: the bot resolves `shared` through `shared/dist`. A fres
 `database` has run `prisma generate` plus `tsc`; if `shared/dist` is deleted manually,
 rebuild it with `pnpm --filter shared build` (or `pnpm -r build`) before running
 `typecheck`, `dev`, or `start`. `pnpm -r build` runs the packages in topological order
-(shared and database before `api`, the bot and the site).
+(shared and database before `server`, the bot and the site).
 
 `database/tsconfig.build.json` sets `rootDir: "src"` and inherits `outDir: "dist"`,
 so the build emits `dist/index.js` and `dist/index.d.ts`, which are exactly the paths
@@ -103,11 +103,11 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 - `db` — `postgres:18-alpine` with a persistent named volume mounted at
   `/var/lib/postgresql` (the PostgreSQL 18 image keeps `PGDATA` in a versioned
   subdirectory of that path) and a `pg_isready` healthcheck.
-- `server` — the NestJS service (npm package `api`) built from
-  `apps/server/Dockerfile` with `target: runtime`; it listens on a fixed internal
-  port `3001`, is not published on the host and is
-  reachable publicly only through nginx at `/api/`. Its healthcheck probes
-  `http://127.0.0.1:3001/` inside the container.
+- `server` — the NestJS service (npm package `server`) built from
+  `apps/server/Dockerfile` with `target: runtime`; the application listens on
+  port `3000`, is not published on the host and is reachable publicly only through
+  nginx at `/api/`. nginx and its healthcheck probe `http://127.0.0.1:3001/`, so
+  that port mismatch currently prevents a healthy stack.
 - `site` — the Next.js website built from `apps/site/Dockerfile`; the build context is
   the repository root, and the image runs `next start` from a `pnpm deploy --prod`
   output directory.
@@ -128,8 +128,9 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
   copies `packages/shared`, `packages/database` and `apps/discordBot`, installs with
   `--ignore-scripts`, runs `pnpm -r run build` over the copied packages and then
   deploys the production tree with the generated Prisma client. The site
-  needs `docs/brand-identity/tokens/tokens.css` and restores Turbopack's hashed
-  externals, but declares no workspace dependency and builds no Prisma client.
+  needs `docs/brand-identity/tokens/tokens.css` and conditionally restores
+  Turbopack's hashed externals, but declares no workspace dependency and builds
+  no Prisma client.
   The bot has no healthcheck because it exposes no HTTP server.
 
 ### Preparing the stack
@@ -192,8 +193,10 @@ convention. Keep comments and docs in sync with the code in the same change.
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-`pnpm run lint`, `pnpm run typecheck`, `pnpm -r build` and the 39-file Vitest suite
-(269 tests) all pass. `eslint.config.mjs` excludes the generated Prisma client and
+`pnpm run lint` and `pnpm -r build` pass. `pnpm run typecheck` currently fails on
+three `PORT` accesses in `tests/apps/server/environment.test.ts`, and the 62-file,
+342-test Vitest suite has 11 failures in three files (see
+[Testing](./testing.md)). `eslint.config.mjs` excludes the generated Prisma client and
 the local `.opencode/` tool artifacts. The catalog-bot input types were aligned
 with `BotVersion.repositoryUrl` after the destructive migration `20261128120000`.
 The

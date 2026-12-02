@@ -11,17 +11,20 @@ published on 2026-11-27 as a pre-release from commit `28fce8f`.
 
 Veyra follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The
 root manifest is at `1.0.1` after a patch release of the build configuration;
-the published tags are `v0.1.0`, `v0.2.0` and `v0.3.0`, with `v0.3.0` the latest.
-The work is recorded in [CHANGELOG.md](./CHANGELOG.md) under `1.0.1`, `1.0.0`,
-`[v0.3.0]`, `[v0.2.0]` and `[v0.1.0]`.
+the global tags are `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` and `v1.0.1`, with
+`v1.0.1` (2026-11-29) the latest. The work is recorded in
+[CHANGELOG.md](./CHANGELOG.md) under `1.0.1`, `[v1.0.0]`, `[v0.3.0]`, `[v0.2.0]`
+and `[v0.1.0]`. Per-package tags also exist (`veyra@1.0.1`, `server`'s historical
+`api@0.1.1`, `discord-bot@0.2.2`, `site@1.0.0`, `shared@0.1.1`,
+`database@1.0.1`).
 
-| Version                               | Security fixes           |
-| ------------------------------------- | ------------------------ |
-| `main` (default branch, root `1.0.1`) | Yes                      |
-| `v0.3.0` (latest published tag)       | Yes, in the next release |
+| Version                                 | Security fixes           |
+| --------------------------------------- | ------------------------ |
+| `main` (default branch, root `1.0.1`)   | Yes                      |
+| `v1.0.1` (latest global tag)            | Yes, in the next release |
 
 Security fixes are applied to the `main` branch and included in the next
-release. Because `v0.3.0` is the latest published version and the project is in
+release. Because `v1.0.1` is the latest published version and the project is in
 early development, older released versions are not maintained separately.
 
 ## Reporting a Vulnerability

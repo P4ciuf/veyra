@@ -12,13 +12,14 @@ variables and build/tool configuration, see [Configuration](./configuration.md).
 
 ## Repository shape
 
-Veyra is a pnpm workspace (`pnpm-workspace.yaml`). Five packages are defined:
+Veyra is a pnpm workspace (`pnpm-workspace.yaml`). Five application/library
+packages are defined, plus the private root unit `veyra`:
 
 | Workspace directory | Package name | Role | Current state |
 | --- | --- | --- | --- |
-| `apps/server` | `api` | NestJS API service | Minimal scaffold with validated `@nestjs/config` configuration, explicit host/port binding and a root liveness route; Observe telemetry is optional. The directory was renamed from `apps/api`; the package name is unchanged |
+| `apps/server` | `server` | NestJS API service | Minimal scaffold with validated `@nestjs/config` configuration, explicit host binding, a fixed listen port and a root liveness route; Observe telemetry is optional. The directory was renamed from `apps/api` and the npm package was renamed to `server` |
 | `apps/discordBot` | `discord-bot` | Official Discord bot | Runnable skeleton: env validation, module auto-loading, login, graceful shutdown |
-| `apps/site` | `site` | Official website | Next.js 16 app: placeholder landing page and the health endpoint (the site's only API) |
+| `apps/site` | `site` | Official website | Next.js 16 app: public pages with a shared navbar/footer, a docs category and the health endpoint (the site's only API) |
 | `packages/shared` | `shared` | Cross-package utilities | Winston logger facade, imported by the bot as `import { logger } from "shared"` |
 | `packages/database` | `database` | Prisma data layer | Generated client, PostgreSQL driver adapter, lazy `prisma` singleton and typed repositories; no application imports it today |
 
@@ -104,13 +105,24 @@ reachable from Discord.
 
 ## Website runtime flow
 
-`apps/site` is a Next.js 16 App Router application. `src/app/layout.tsx` provides the
-root layout (metadata, Geist font CSS variables, global stylesheet), and
-`src/app/page.tsx` renders a placeholder landing page at `/`. The only API route
-is `src/app/api/health/route.ts`: it returns `Response.json({ ok: true })` with
-status 200 and is used by the compose healthcheck for the `site` service. The
-authentication, registration and linked-provider routes, their UI pages, forms
-and shared form helpers were removed with the API removal.
+`apps/site` is a Next.js 16 App Router application. `src/app/layout.tsx` provides
+the root layout (metadata, Geist font CSS variables, global stylesheet) and a
+shared shell: skip link, navbar, main landmark and footer. The landing page lives
+in the `(home)` route group at `/`, alongside public routes for features,
+support and legal policies. A custom `not-found.tsx` handles unknown URLs. The
+`/docs` route group adds a docs layout
+with a collapsible sidebar and user-facing guides registered in
+`src/content/docs-nav.ts`. Shared content (navigation, footer links, placeholder
+reviews) lives in `src/content/`, and reusable UI lives in `src/components/`. The
+SEO routes (`robots.ts`, `sitemap.ts`) and a custom `not-found.tsx` are static
+App Router routes; per-page metadata is built by `src/content/seo.ts` from the
+optional `NEXT_PUBLIC_SITE_URL`. The navbar exposes the documented submission
+guide and a disabled Dashboard action, since no dashboard route exists. The
+only API route is `src/app/api/health/route.ts`: it returns
+`Response.json({ ok: true })` with status 200 and is used by the compose
+healthcheck for the `site` service. The authentication, registration and
+linked-provider routes, their UI pages, forms and shared form helpers were
+removed with the API removal.
 
 The Next.js configuration enables `cacheComponents`, `partialPrefetching`, and a
 Turbopack rule that processes `*.css` with `@tailwindcss/turbopack`, excluding
@@ -152,15 +164,19 @@ root as context and their own Dockerfiles; all images compile in a
 `node:24-alpine` runtime stage without baking in `.env` files. The site image
 also carries the brand token stylesheet imported by `globals.css`; the bot and
 API images build `shared` and `database` first. The API runtime runs as the
-unprivileged `node` user, listens on a fixed container port `3001` and has no host
-port publication: nginx is its only public entry point and proxies `/api/` to it.
+unprivileged `node` user, listens on port `3000` in code and has no host port
+publication: nginx is its only public entry point and currently proxies `/api/`
+to `server:3001`.
 The site no longer needs a generated Prisma client, so it builds only itself and
-restores Turbopack's hashed externals after `pnpm deploy`.
+restores Turbopack's hashed externals after `pnpm deploy` only when the build
+emits them.
 
-The Compose service, its container and the nginx upstream are all named `server`
-while the npm package remains `api`. The root `typecheck` script and both
-application Dockerfiles use `apps/server`, so lint, typecheck, `pnpm -r build`
-and the Vitest suite all pass.
+The Compose service, its container, the nginx upstream and the npm package are
+all named `server`; the root `typecheck` script and both application Dockerfiles
+use the `apps/server` directory. Lint and `pnpm -r build` pass, but the current
+`PORT` refactor leaves `typecheck` and 11 Vitest cases failing (see
+[Testing](./testing.md)). The server Dockerfile still filters on `api`, so that
+image build is also broken until the filter matches the renamed package.
 
 Earlier blockers were fixed: both application Dockerfiles now copy the workspace
 sources, nginx defines `$connection_upgrade` in an active `map`, and the bot has no

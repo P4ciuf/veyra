@@ -27,21 +27,25 @@ bots, not for this repository's official bot.
 | --- | --- | --- | --- |
 | `DISCORD_TOKEN` | `apps/discordBot/src/config/env.ts`; Compose passes it to the bot container | Yes, for the bot | Discord bot token used by `dsClient.login()`. The process exits with status 1 when it is missing. |
 | `DISCORD_CLIENT_ID` | `apps/discordBot/src/config/env.ts` via `process.env`; Compose passes it to the bot container | Yes, for the bot | Discord application id, checked for presence by the bot (no command registration consumes it there). |
+| `DISCORD_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API `validateEnvironment` via `ConfigService`; Compose passes them to `server` | Yes, for Compose | OAuth client values validated and normalized by the API. No route consumes them yet. |
 | `NODE_ENV` | `apps/discordBot/src/config/env.ts`, `packages/shared/src/utils/logger.ts` and the API's `validateEnvironment`; Compose passes it to `server`, `site` and `discord-bot` | No | Defaults to `production`. The API accepts only `development`, `production` or `test`. Set to `development` to enable `debug` logging in the bot. |
+| `NEXT_PUBLIC_SITE_URL` | `apps/site/src/content/site.ts` | No | Public origin used for canonical URLs, Open Graph, `robots.txt` and `sitemap.xml`. Falls back to the documented placeholder `https://veyra.example`; set it to the real domain in production. |
 | `DATABASE_CONNECTION_STRING` | `packages/database/src/env.ts` and `packages/database/prisma.config.ts`; Compose passes it to `server` and `migrate` | Yes, for Compose and database work | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The API validates it when present but does not query the database yet; the site does not receive it. |
 | `HOST` | API `validateEnvironment` via `ConfigService` | No | Interface the API binds to, default `0.0.0.0`; Compose sets it explicitly for container access. |
-| `PORT` | API `validateEnvironment` via `ConfigService` | No | TCP port the API listens on, default `3000`; Compose fixes it to `3001` for the nginx upstream. |
+| `BACKEND_HOST` | None | No | Present in `.env.example` but not read by any application; the API reads `HOST` instead. |
+| `PORT` | None | No | No longer read by the API: `main.ts` passes the literal `3000` to `app.listen()`. nginx and the Compose healthcheck still target `3001`, so the two values currently disagree. |
 | `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Observe ingestion credentials. Without them the agent reports that it is unconnected and sends no telemetry. |
 | `OBSERVE_SERVICE_ID` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Service name reported to Observe, default `api`. |
 | `POSTGRES_USER` | `docker-compose.yaml` (`db` service and healthcheck) | No | Defaults to `root`. |
 | `POSTGRES_PASSWORD` | `docker-compose.yaml` (`db` service) | Yes, for Compose | Interpolated from the root `.env`; Compose fails when it is undefined. |
 | `POSTGRES_DB` | `docker-compose.yaml` (`db` service and healthcheck) | No | Defaults to `veyra-main`. |
 
-The site routes that consumed OAuth and `NEXTAUTH_*` variables were removed, but
-`.env.example` still lists `DISCORD_CLIENT_SECRET`, the GitHub/Google client ids
-and secrets, and `NEXTAUTH_URL`/`NEXTAUTH_SECRET`; no current code reads them, so
-no callback URL needs to be registered. The health endpoint reads no environment
-variable.
+The site routes that consumed `NEXTAUTH_*` variables were removed and those
+variables are no longer in `.env.example`. The API now validates the Discord,
+GitHub and Google client values that Compose passes to `server`, but no route
+consumes them, so no callback URL needs to be registered. The health handler
+reads no environment variable; the public pages use `siteUrl`, which is derived
+from `NEXT_PUBLIC_SITE_URL` when the site is built.
 
 A `.env` file based on the template looks like this (placeholders only):
 
@@ -52,11 +56,21 @@ POSTGRES_PASSWORD=<PASSWORD>
 POSTGRES_DB=<DATABASE>
 DISCORD_TOKEN=<DISCORD_BOT_TOKEN>
 DISCORD_CLIENT_ID=<DISCORD_APPLICATION_ID>
+DISCORD_CLIENT_SECRET=<DISCORD_CLIENT_SECRET>
+GITHUB_CLIENT_ID=<GITHUB_CLIENT_ID>
+GITHUB_CLIENT_SECRET=<GITHUB_CLIENT_SECRET>
+GOOGLE_CLIENT_ID=<GOOGLE_CLIENT_ID>
+GOOGLE_CLIENT_SECRET=<GOOGLE_CLIENT_SECRET>
 OBSERVE_APP_KEY=<OBSERVE_KEY>
 OBSERVE_APP_SECRET=<OBSERVE_SECRET>
 OBSERVE_SERVICE_ID=api
+BACKEND_HOST=0.0.0.0
 NODE_ENV=
 ```
+
+The template sets `OBSERVE_SERVICE_ID=server`, while the validator's default and
+the Compose fallback are `api`; the explicit value passed by Compose wins in a
+stack deployment. `BACKEND_HOST` is a leftover template entry with no consumer.
 
 ### dotenv loading rules
 
@@ -78,14 +92,18 @@ The API uses a fourth path: `ConfigModule.forRoot({ isGlobal: true, validate })`
 calls `validateEnvironment` from `apps/server/src/config/environment.ts`. It reads an
 optional `.env` from the process working directory (none is baked into the image),
 validates only the variables the API owns and exposes the normalized result through
-`ConfigService`. `NODE_ENV` must be `development`, `production` or `test`; `PORT`
-must be an integer from 1 to 65535; `HOST` must be a non-empty string. All invalid
-values are reported in one startup error. Blank optional credentials become
-`undefined`, so the Observe agent stays unconnected instead of receiving empty
-secrets. Other `process.env` values remain accessible through Nest's merged config.
+`ConfigService`. `NODE_ENV` must be `development`, `production` or `test` and
+`HOST` must be a non-empty string. All invalid values are reported in one startup
+error. Blank credentials become `undefined` instead of empty strings;
+`OBSERVE_SERVICE_ID` falls back to `api`, and the Observe agent stays unconnected
+without both keys. Other `process.env` values remain accessible through Nest's
+merged config. `PORT` is ignored even when supplied: it is neither validated nor
+returned.
 
-`main.ts` reads `PORT` and `HOST` from `ConfigService` and passes both to
-`app.listen()`, which makes the container bind `0.0.0.0` by default.
+`main.ts` passes the literal `3000` and the configured `HOST` to `app.listen()`.
+The host defaults to `0.0.0.0`. Since nginx (`server:3001`) and the Compose
+healthcheck (`127.0.0.1:3001`) still target 3001, the running stack does not match
+the application's listen port until one side is changed.
 `app.module.ts` configures Observe with `forRootAsync` and `ConfigService` instead
 of reading `process.env` while the module is defined.
 
@@ -119,7 +137,7 @@ file; the older `pnpm.overrides` field in `package.json` is ignored by pnpm 12.
 | File | Effect |
 | --- | --- |
 | `package.json` (root) | Workspace scripts: `lint`, `format`, `typecheck` (all workspace packages, including `apps/server`), `test`, `test:watch`, `test:coverage`, `docker:*`, and `clear:*`; `prepare` installs Husky hooks |
-| `apps/server/package.json` | Package name `api`; `build` (`nest build`), `deploy` (`nest deploy`), `start`, `start:dev`, `start:prod` (`node dist/main.js`); declares `@nestjs/config`, `shared` and `database` |
+| `apps/server/package.json` | Package name `server`; `build` (`nest build`), `deploy` (`nest deploy`), `start`, `start:dev`, `start:prod` (`node dist/main.js`); declares `@nestjs/config`, `shared` and `database` |
 | `apps/discordBot/package.json` | `dev` (tsx watch), `start` (`node dist/main.js`), `build` (tsc), `docker:build`, `docker:start`; declares `shared` and `database` as workspace dependencies |
 | `apps/site/package.json` | `dev`, `build`, `start` (Next.js); declares only `next`, `react` and `react-dom` |
 | `packages/shared/package.json` | `dist/index.js` entry point with an `exports` map, `files: ["dist"]`, `build`, `prepack`, `prepare: pnpm run build` |
@@ -182,8 +200,9 @@ typescript-eslint supports its API.
 `migrate` and `discord-bot` services, mounts `./ssl` read-only into `nginx`, and
 attaches all services to the `veyra-net` network. It publishes only ports `80` and
 `443` of `nginx` on the host: port 80 redirects to HTTPS, and port 443 serves both
-`/` (site) and `/api/` (API). The `server` container listens on a fixed internal
-port `3001` and is not published directly. `nginx/Dockerfile` copies
+`/` (site) and `/api/` (API). The `server` service is not published directly;
+nginx and its healthcheck target `3001`, while the application currently listens
+on `3000`. `nginx/Dockerfile` copies
 `nginx/nginx.conf` into the image. The application Dockerfiles are documented in
 [Deployment and operations](./deployment.md).
 

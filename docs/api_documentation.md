@@ -13,7 +13,7 @@ placeholders for all values.
 | Route | Method | Behavior |
 | --- | --- | --- |
 | `/api/health` | GET | Dependency-free liveness probe returning `{ "ok": true }` for the compose healthcheck; exact nginx match keeps it on the site upstream |
-| `GET /api/` (NestJS `server` service, npm package `api`, container port `3001`) | GET | Liveness probe returning the plain-text `Hello World!`; nginx strips the `/api/` prefix before proxying to the API's `GET /` |
+| `GET /api/` (NestJS `server` service, npm package `server`, app listen port `3000`, nginx upstream `server:3001`) | GET | Liveness probe returning the plain-text `Hello World!`; nginx strips the `/api/` prefix before proxying to the API's `GET /` |
 
 The handler lives in `apps/site/src/app/api/health/route.ts` and exports `GET`.
 It requests no parameters, body, headers or authentication.
@@ -65,11 +65,13 @@ CA-issued pair removes it.
 
 `AppController` in `apps/server/src/app.controller.ts` maps `GET /` to
 `AppService.getHello()`, which returns the plain-text `Hello World!`. There is no
-middleware, authentication or database access on the path. `main.ts` reads `PORT`
-and `HOST` from `ConfigService` and passes both to `app.listen()`. Compose pins the
-container port to `3001` and no longer publishes it on the host, so the internal
-probe targets `http://127.0.0.1:3001/` with a 45-second `start_period` (the
-Observe agent makes startup comparatively slow).
+middleware, authentication or database access on the path. `main.ts` passes the
+literal `3000` and the `HOST` value from `ConfigService` to `app.listen()`;
+`validateEnvironment` no longer reads `PORT`. The service is not published on the
+host, and the Compose healthcheck probes `http://127.0.0.1:3001/` with a 45-second
+`start_period` (the Observe agent makes startup comparatively slow). Since nginx
+also targets `server:3001`, both external probes currently miss the application's
+listen port: that mismatch must be resolved before the probe can pass.
 
 The public route is `https://<host>/api/`: nginx's `location /api/` proxies to the
 `veyra_server` upstream with `proxy_pass http://veyra_server/;`. The trailing slash
@@ -102,6 +104,11 @@ curl -ik "https://localhost/api/health"
 
 ## Internal Changelog
 
+- 2026-12-01 — Documentation/comment pass: the npm package is now `server`, so
+  `--filter api` commands and the server Dockerfile's filters no longer resolve.
+  `validateEnvironment` dropped `PORT` and `main.ts` hardcodes `3000` while nginx
+  and the Compose healthcheck still target `3001`; recorded as a known limitation.
+  No HTTP route contract changed.
 - 2026-11-29 — Standardized the deployment name on `server`: the Compose service
   and container are `server`/`veyra-server` and the nginx upstream is
   `veyra_server` (`server:3001`). The npm package stays `api` and the public

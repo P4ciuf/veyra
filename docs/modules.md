@@ -7,18 +7,19 @@ in [Architecture](./architecture.md).
 
 ## NestJS API (`apps/server`)
 
-The directory was renamed from `apps/api` to `apps/server`; the package is still
-named `api` and is ESM (`"type": "module"`); compiled imports use
+The directory was renamed from `apps/api` to `apps/server` and the npm package is
+now named `server`; it is ESM (`"type": "module"`) and compiled imports use
 `.js` specifiers. `src/config/environment.ts` exports the `ApiConfig` interface,
 the `ApiNodeEnv` union and `validateEnvironment(config)`. The validator accepts a
-raw environment record, defaults `NODE_ENV` to `production`, `HOST` to `0.0.0.0`,
-`PORT` to `3000` and `OBSERVE_SERVICE_ID` to `api`, and throws a single error
-listing every invalid known value. Blank optional values become `undefined`.
+raw environment record, defaults `NODE_ENV` to `production`, `HOST` to `0.0.0.0`
+and `OBSERVE_SERVICE_ID` to `api`, and throws a single error listing every invalid
+known value. It also normalizes the Discord, GitHub and Google client values;
+blank credentials become `undefined`. `PORT` is no longer read or returned.
 
 `AppModule` registers `ConfigModule.forRoot({ isGlobal: true, validate })` and
 `ObserveModule.forRootAsync(...)`, which reads the optional Observe credentials
 through `ConfigService`. `main.ts` creates the app with the Observe instrument,
-then calls `app.listen(PORT, HOST)` with both values from `ConfigService`.
+then calls `app.listen(3000, HOST)`: only the host comes from `ConfigService`.
 `AppController.getHello()` returns `Hello World!` from `AppService.getHello()`.
 
 ## Discord bot (`apps/discordBot`)
@@ -395,21 +396,53 @@ export const metadata: Metadata;
 export default function RootLayout({ children }: { children: React.ReactNode });
 ```
 
-Exports browser metadata with title `Veyra` and a public description. `RootLayout`
+Exports browser metadata with title `Veyra`, a public description, `metadataBase`,
+Open Graph and Twitter defaults and a `robots` policy. `RootLayout`
 renders the `<html lang="en">` shell, mounts the `Geist` and `Geist_Mono` CSS
 variables, imports `./globals.css`, and gives `<body>` a full-height flex-column
-layout. Tailwind's `font-sans` / `font-mono` utilities are not yet mapped to those
-font variables.
+layout. `globals.css` maps those font variables onto `--vy-font-sans` and
+`--vy-font-mono`, so component styles use tokens only. Every public route shares
+the same shell: a "Skip to main content" link, `Navbar`, a `<main id="main-content">`
+landmark and `Footer`.
 
-### `src/app/page.tsx`
+### `src/app/(home)/page.tsx`
 
 ```tsx
 export default function Home();
 ```
 
-Server component rendering the placeholder landing page at `/` with the project
-name and no interactive controls. The catalog described in the root README is not
-implemented.
+Server component rendering the landing page at `/`. It presents the product
+promise from the brand guidelines, the documented distribution flow, the current
+implementation status and a reviews section. The former `src/app/page.tsx`
+placeholder was moved into the `(home)` route group.
+
+### `src/components/` and `src/content/`
+
+`Navbar` is a client component: it reads `usePathname()` to set `aria-current`,
+uses a 44px button to toggle a keyboard-accessible mobile drawer, and closes that
+drawer on Escape. The desktop and mobile actions are `Submit Bot`, a link to the
+documented `/docs/submit-a-bot` guide, and `Dashboard`, a disabled button labelled
+"planned" because no dashboard route exists. `Footer` renders grouped links from
+`src/content/site.ts`. `ReviewsSection` reads `src/content/reviews.ts`, which
+contains explicitly labelled placeholder entries because the repository has no
+review data. `Section`, `PageHeader`, `Note` and `Icon` are the shared
+presentational helpers. `DocsSidebar` renders the registry from
+`src/content/docs-nav.ts`. `src/content/seo.ts` builds unique per-page metadata
+from `siteUrl`, which comes from `NEXT_PUBLIC_SITE_URL`.
+
+### Public routes and docs category
+
+`/features`, `/support` and `/legal` describe the platform and its policies using
+only documented facts; planned features are labelled as such. The support page
+presents the two channels (official Discord server and website ticket) and marks
+unpublished invite, registration, login and ticket destinations as placeholders.
+`not-found.tsx` returns the standard 404 page for unknown routes, including the
+retired `/pricing` URL; `robots.ts` and `sitemap.ts` publish only current routes.
+`/docs` is the docs index; `src/app/docs/layout.tsx` wraps the guides in the
+sidebar plus a 720px reading column. The guides under `/docs/add-a-bot`,
+`/docs/configure-variables`, `/docs/submit-a-bot`, `/docs/manifest` and
+`/docs/commands` are user-facing; the first and the last are explicitly marked
+incomplete where the repository has no end-user steps or command list.
 
 ### `src/app/api/health/route.ts`
 
@@ -427,9 +460,10 @@ shared form helpers were removed with them. The separate NestJS service in
 ### `next.config.ts`
 
 Default-exports a `NextConfig` object with `cacheComponents: true`,
-`partialPrefetching: true`, and a Turbopack rule mapping `*.css` to the
-`@tailwindcss/turbopack` loader. Tailwind is configured as a Turbopack rule rather
-than a PostCSS plugin because Turbopack is enabled.
+`partialPrefetching: true`, a Turbopack rule mapping `*.css` to the
+`@tailwindcss/turbopack` loader, and baseline security headers for every route.
+Tailwind is configured as a Turbopack rule rather than a PostCSS plugin because
+Turbopack is enabled.
 
 ## Related documents
 

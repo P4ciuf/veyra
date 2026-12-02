@@ -79,7 +79,7 @@ pull requests. Details are in [Development workflow](./development.md).
 ## Design system and docs
 
 The design-system documents under [Brand identity](./brand-identity/README.md) are
-target-state specifications; the site imports the `--vy-*` token stylesheet globally
-from `globals.css`, but no shipped component consumes its tokens after the
-authentication screens were removed. Update the JSON token files and `tokens.css`
+target-state specifications for surfaces such as the dashboard and catalog. The
+public site imports the `--vy-*` token stylesheet globally from `globals.css` and
+its components consume those tokens. Update the JSON token files and `tokens.css`
 together, and keep `docs/` prose in English with working relative links.

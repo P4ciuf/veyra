@@ -12,10 +12,10 @@ it. The root is a tracked unit as well, because `.` is listed in
 
 | Unit | Path | Current version | Private | Changelog |
 | --- | --- | --- | --- | --- |
-| `veyra` | `package.json` (root) | 1.0.1 | Yes | [`CHANGELOG.md`](../CHANGELOG.md) |
-| `api` | `apps/server/` | 0.1.1 | Yes | [`apps/server/CHANGELOG.md`](../apps/server/CHANGELOG.md) |
+| `veyra` | `package.json` (root) | 2.0.0 | Yes | [`CHANGELOG.md`](../CHANGELOG.md) |
+| `server` | `apps/server/` | 1.0.0 | Yes | [`apps/server/CHANGELOG.md`](../apps/server/CHANGELOG.md) (still headed `# api`) |
 | `discord-bot` | `apps/discordBot/` | 0.2.2 | No | [`apps/discordBot/CHANGELOG.md`](../apps/discordBot/CHANGELOG.md) |
-| `site` | `apps/site/` | 1.0.0 | No | [`apps/site/CHANGELOG.md`](../apps/site/CHANGELOG.md) |
+| `site` | `apps/site/` | 1.1.0 | No | [`apps/site/CHANGELOG.md`](../apps/site/CHANGELOG.md) |
 | `shared` | `packages/shared/` | 0.1.1 | No | [`packages/shared/CHANGELOG.md`](../packages/shared/CHANGELOG.md) |
 | `database` | `packages/database/` | 1.0.1 | No | [`packages/database/CHANGELOG.md`](../packages/database/CHANGELOG.md) |
 
@@ -24,7 +24,14 @@ The baseline changesets applied on 2026-11-28 produced the `1.0.0` / `0.1.0` /
 [Baseline changelog](#baseline-changelog). A second patch release on 2026-11-29
 bumped `veyra`, `api`, `discord-bot` and `database` for the build-configuration
 fixes. The `api` directory was renamed from `apps/api` to `apps/server` without
-changing the package name or changelog identity.
+changing the package name or changelog identity. On 2026-12-01 the manifest was
+renamed to `server`, so `server` is now the workspace unit while the historical
+`api` tags and changelog heading remain. On 2026-12-02 the pending changesets were
+applied manually: `server` 0.1.1 → 1.0.0 (breaking environment contract),
+`site` 1.0.0 → 1.1.0 (two additive public-site changesets) and `veyra` 1.0.1 →
+2.0.0 (root rule: highest bump in the release). `discord-bot`, `shared` and
+`database` had comment-only diffs, so they keep their versions and their
+changelogs already match their manifests.
 
 **Root rule.** A changeset for the root uses the highest bump among the packages
 in the same release: major if any package is major, otherwise minor if any is
@@ -32,7 +39,7 @@ minor, otherwise patch. For a root-only change (tooling, CI, workspace config),
 choose the bump implied by the change itself. The root is private but is still
 versioned and tagged because `privatePackages` enables both.
 
-`privatePackages.version` and `privatePackages.tag` are both `true`, so `api` and
+`privatePackages.version` and `privatePackages.tag` are both `true`, so `server` and
 `veyra` also receive versions, changelogs and tags; they are never published to
 npm. `ignore` is empty, so no workspace unit is skipped. `fixed` and `linked` are
 empty: no package group shares or locks versions.
@@ -60,7 +67,7 @@ empty: no package group shares or locks versions.
 | Script | Command | Purpose |
 | --- | --- | --- |
 | `pnpm changeset` | `changeset` | Interactive prompt that writes a new changeset file |
-| `pnpm run changeset:status` | `changeset status` | List pending bumps; exits 1 when changed packages have no changeset |
+| `pnpm run changeset:status` | `changeset status` | List pending bumps; exits 1 when a changed package has no changeset or a changeset names a package outside the workspace |
 | `pnpm run version` | `changeset version && pnpm install --lockfile-only --ignore-scripts` | Apply changesets: bump versions, regenerate changelogs, refresh the lockfile |
 | `pnpm run release` | `changeset git-tag` | Create local `name@version` tags for all units, including private ones; no npm publish and no push |
 | `pnpm run release:publish` | `pnpm -r build && changeset publish` | Opt-in npm publish; requires explicit user approval and npm credentials |
@@ -78,7 +85,7 @@ Pre-release and snapshot flows use the CLI directly:
 
    ```md
    ---
-   "api": minor
+   "server": minor
    "veyra": minor
    ---
 
@@ -106,7 +113,8 @@ commit them before releasing. See [Contributing](./contributing.md) for the
 quality gates that precede a release.
 
 Normal releases publish nothing to npm: `pnpm run release` only creates local
-git tags such as `veyra@1.0.1`, `api@0.1.1` and `site@1.0.0`. Verify them with
+git tags such as `veyra@1.0.1`, `server@0.1.1` (future; the existing tag is the
+historical `api@0.1.1`) and `site@1.0.0`. Verify them with
 `git tag -l`: in this workspace Changesets 3.1.0 printed "Created git tags"
 without writing the refs, so the six tags for the 2026-11-29 release were
 created with `git tag -a <name> -m <name>`. Pushing those tags or creating remote
@@ -139,7 +147,7 @@ is published to npm. The quality workflow remains `.github/workflows/ci.yml`.
 ## Baseline changelog
 
 The repository uses global `vX.Y.Z` tags: `v0.1.0` (`28fce8f`), `v0.2.0`
-(`439bb96`) and `v0.3.0` (`cef5e94`). To avoid recording the later releases
+(`439bb96`), `v0.3.0` (`cef5e94`), `v1.0.0` and `v1.0.1` (the latest). To avoid recording the later releases
 twice, the baseline is the `v0.3.0` release commit `cef5e94`: every change after
 that commit, including the uncommitted workspace restructure analyzed on
 2026-11-28, was grouped by unit and written as six changesets (one per unit).

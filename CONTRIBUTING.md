@@ -7,7 +7,7 @@ everyone.
 Veyra has two main areas of contribution:
 
 - **Core applications:** the official Discord bot, the NestJS API (`apps/server`,
-  package name `api`) and the Veyra website.
+  package name `server`) and the Veyra website.
 - **Bot catalog:** community-created Discord bots distributed through
   Veyra.
 
@@ -61,7 +61,7 @@ Before opening a Pull Request, make sure that:
 - New or changed behavior is covered by appropriate tests where
   practical.
 - Documentation is updated when necessary.
-- Changes that affect versioned code (`veyra`, `api`, `discord-bot`, `site`,
+- Changes that affect versioned code (`veyra`, `server`, `discord-bot`, `site`,
   `shared`, `database`) include a changeset file under `.changeset/`; create one
   with `pnpm changeset`. See
   [Versioning and releases](docs/versioning-and-releases.md).

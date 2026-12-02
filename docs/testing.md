@@ -14,8 +14,13 @@ dynamic loader.
 | `pnpm run test:watch` | Runs Vitest in watch mode |
 | `pnpm run test:coverage` | Runs the suite once with the V8 coverage provider |
 
-The suite contains 39 test files and 269 tests, all passing. See the coverage caveats
-below before interpreting per-file numbers.
+The suite contains 62 test files and 342 tests. In the current working tree,
+`pnpm run test` reports 59 files passed / 3 failed and 331 tests passed / 11
+failed: `tests/apps/server/environment.test.ts` (9), `tests/apps/server/main.test.ts`
+(1) and `tests/nginx/nginx-config.test.ts` (1) still assert the removed `PORT`
+contract. `pnpm run typecheck` also fails on three `PORT` property accesses in
+`environment.test.ts`. See the coverage caveats below before interpreting
+per-file numbers.
 
 ## Test inventory
 
@@ -46,8 +51,8 @@ below before interpreting per-file numbers.
 | `tests/apps/server/app-service.test.ts` | `AppService.getHello()` returns the liveness greeting; Nest decorators are mocked (1 test) |
 | `tests/apps/server/app-controller.test.ts` | `AppController.getHello()` delegates to the service without transforming the payload (2 tests) |
 | `tests/apps/server/app-module.test.ts` | Root module wires the controller/provider, global config validation and the Observe factory reading `ConfigService` (6 tests) |
-| `tests/apps/server/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures (3 tests) |
-| `tests/apps/server/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`/`PORT`/Observe values, blank optional credentials, invalid-value errors and port bounds for `validateEnvironment` (14 tests) |
+| `tests/apps/server/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures; the configured-port case fails because the code now hardcodes `3000` (3 tests) |
+| `tests/apps/server/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`, OAuth and Observe values, blank credentials and invalid-value errors; nine `PORT` cases still fail because the validator no longer reads it (15 tests) |
 | `tests/database/distribution-repository.test.ts` | 72-hour expiry, relation connects, `getOrThrow` overloads and deletes (6 tests) |
 | `tests/database/user-repository.test.ts` | Password hashing on create/update, safe reads, password-change rules and email reset (11 tests) |
 | `tests/database/ticket-repository.test.ts` | Ticket/message writes, included reads, parent-ticket filter and error propagation (9 tests) |
@@ -55,11 +60,34 @@ below before interpreting per-file numbers.
 | `tests/database/private-test-repository.test.ts` | Category/channel connects, included reads, list filter and deletes (9 tests) |
 | `tests/database/warn-repository.test.ts` | Warning create, `findFirst`/`findFirstOrThrow` and numeric-key delete (4 tests) |
 | `tests/database/repository-index.test.ts` | Repository barrel forwards every module's helpers by identity (25 tests) |
-| `tests/apps/site/layout.test.tsx` | `RootLayout` renders children in the document shell, font classes, metadata, and Geist font loaders (5 tests, jsdom) |
-| `tests/apps/site/page.test.tsx` | Home page renders the project name and no interactive controls (1 test, jsdom) |
-| `tests/apps/site/next-config.test.ts` | `cacheComponents` and `partialPrefetching` flags plus the Turbopack CSS rule (2 tests) |
+| `tests/apps/site/layout.test.tsx` | `RootLayout` renders children in the document shell, the shared skip link/navbar/main/footer, font classes, metadata and Geist font loaders (6 tests, jsdom) |
+| `tests/apps/site/page.test.tsx` | Home page renders the product promise, early-development status, public links, the five card-styled flow steps and the labelled reviews placeholders (4 tests, jsdom) |
+| `tests/apps/site/components/navbar.test.tsx` | Navbar links, Submit Bot and disabled Dashboard actions on desktop/mobile, `aria-current` on nested routes, and the drawer's open/Escape/focus behavior (4 tests, jsdom) |
+| `tests/apps/site/components/footer.test.tsx` | Footer groups, license/security links and external-link attributes (3 tests, jsdom) |
+| `tests/apps/site/components/reviews-section.test.tsx` | Placeholder disclosure, one card per placeholder entry and no star ratings (2 tests, jsdom) |
+| `tests/apps/site/components/docs-sidebar.test.tsx` | Registered groups in both nav containers and `aria-current` for a nested docs route (2 tests, jsdom) |
+| `tests/apps/site/docs/page.test.tsx` | Docs index links from the registry, incomplete/planned labels and no internal-topics text (2 tests, jsdom) |
+| `tests/apps/site/next-config.test.ts` | `cacheComponents`, `partialPrefetching`, the Turbopack CSS rule and baseline security headers (3 tests) |
 | `tests/apps/site/api/health.test.ts` | `GET /api/health` returns a 200 JSON response `{ ok: true }` (1 test) |
-| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication contract, and the `typecheck`/Dockerfile source paths (11 tests) |
+| `tests/apps/site/support-page.test.tsx` | Both support channels, the registration requirement and placeholder destinations that are not links (2 tests, jsdom) |
+| `tests/apps/site/not-found.test.tsx` | Standard 404 page offers a way back and no retired route (1 test, jsdom) |
+| `tests/apps/site/seo.test.ts` | Per-page canonical/social metadata, sitemap without the retired page and robots configuration (3 tests) |
+| `tests/apps/site/components/icon.test.tsx` | Decorative SVG attributes, one distinct drawing per icon name and the optional class (8 tests, jsdom) |
+| `tests/apps/site/components/note.test.tsx` | Info/warning variants, visible title, body and matching icon (2 tests, jsdom) |
+| `tests/apps/site/components/page-header.test.tsx` | Single h1, optional eyebrow and rich description (2 tests, jsdom) |
+| `tests/apps/site/components/section.test.tsx` | Anchor, heading block, children and omitted optional parts (2 tests, jsdom) |
+| `tests/apps/site/docs/layout.test.tsx` | Docs grid, sidebar navigation, reading article and active-route marker (2 tests, jsdom) |
+| `tests/apps/site/features-page.test.tsx` | Shipped vs planned cards, privacy note, no unpublished links and canonical route (3 tests, jsdom) |
+| `tests/apps/site/legal-page.test.tsx` | Repository policy links, placeholder warning and canonical route (3 tests, jsdom) |
+| `tests/apps/site/docs/add-a-bot.test.tsx` | Incomplete-guide warning, seven documented steps and existing links (3 tests, jsdom) |
+| `tests/apps/site/docs/commands.test.tsx` | Missing catalog disclosure, README rule and specification link (3 tests, jsdom) |
+| `tests/apps/site/docs/configure-variables.test.tsx` | Four value kinds, credential-free JSON example and canonical route (3 tests, jsdom) |
+| `tests/apps/site/docs/manifest.test.tsx` | Nine required fields, ten categories and a parseable minimal manifest (3 tests, jsdom) |
+| `tests/apps/site/docs/submit-a-bot.test.tsx` | Planned-system warning, three review states, checklist and links (3 tests, jsdom) |
+| `tests/apps/site/content/site.test.ts` | Repository URLs, `NEXT_PUBLIC_SITE_URL` override and navigation/footer consistency (4 tests) |
+| `tests/apps/site/content/docs-nav.test.ts` | Registry metadata, links to existing pages and allowed status markers (3 tests) |
+| `tests/apps/site/content/reviews.test.ts` | Placeholder flag, unique ids and absence of real authors or ratings (2 tests) |
+| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication and credentials contract, and the `typecheck`/Dockerfile source paths; one case still expects `PORT: 3001` in Compose (13 tests) |
 
 The account/registration API suites and the form/component suites that called them
 were deleted with those endpoints; the hash-helper suite moved from `tests/apps/site/`
@@ -87,6 +115,9 @@ application modules.
 - Component tests use `@testing-library/react` with jsdom. The layout test emits a
   React warning about rendering `<html>` inside a container div; the assertions still
   pass and the warning is pre-existing.
+- `pnpm exec vitest list` prints 308 entries because it does not expand `it.each`;
+  the executed suite reports 342 cases. Use `pnpm run test` for the authoritative
+  count.
 - The shared-logger tests write to a temporary directory under `/tmp/opencode` and
   temporarily change the working directory inside the Vitest worker, so they do not
   touch the repository's `logs/` directory.
@@ -102,14 +133,16 @@ application modules.
 | `@prisma/client`, `@prisma/adapter-pg`, `@prisma/config` | The database package's `node_modules` links | Mocks must bind to the same module ids the sources import; tests never need a generated client |
 | `react`, `react-dom` (and subpaths) | The site package's copies | Keeps a single React instance for `@testing-library/react` |
 | `next/font/google` | Its Next.js build stub | Allows the layout test to mock the specifier |
+| `next/navigation` | The site's `next/navigation.js` | Binds `usePathname` in the navbar and docs sidebar tests to the same module id their mocks use |
 | `argon2` | The database package's copy | The hash suite mocks the native binding at the module id the source imports |
 | `@/*` | `apps/site/src/*` | Mirrors the site tsconfig alias |
-| `@nestjs/*` | The server package's `node_modules` links | Nest packages are dependencies of `apps/server` (package `api`), not of the root |
+| `@nestjs/*` | The server package's `node_modules` links | Nest packages are dependencies of `apps/server` (package `server`), not of the root |
 
 The `@vitejs/plugin-react` plugin enables the automatic JSX runtime for `.tsx`
 sources, and `test.exclude` uses `**/node_modules/**` so nested installs cannot leak
 dependency test files into the suite. The removed API suites no longer need aliases
-for `next-auth`, `next/link`, `next/navigation` or `@auth/prisma-adapter`.
+for `next-auth`, `next/link` or `@auth/prisma-adapter`; `next/navigation` is aliased
+for the site's navbar and docs sidebar tests.
 
 ## TypeScript checking of tests
 

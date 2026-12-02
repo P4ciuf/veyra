@@ -45,10 +45,14 @@ two declared workspace packages, before running
 copied afterwards, then `shared`, `database` and `api` are built in that order and
 `pnpm --filter api --prod deploy /out` creates the production tree with the built
 workspace packages injected. Its `COPY` instructions use `apps/server/...`, so the
-image builds from the renamed directory. The `runtime` stage copies `/out` into `/app`, sets
-`NODE_ENV=production`, switches to the non-root `node` user, exposes port `3000`
-(the default `PORT`) and runs `node dist/main.js`. No `.env` file is baked in:
-`HOST`, `PORT` and the optional Observe credentials come from Compose.
+image builds from the renamed directory. The npm package is now named `server`,
+so those `--filter api` selectors no longer match a workspace project and the
+image build currently fails until they are updated. The `runtime` stage copies
+`/out` into `/app`, sets `NODE_ENV=production`, switches to the non-root `node`
+user, exposes port `3000` (the literal listen port in `main.ts`) and runs
+`node dist/main.js`. No `.env` file is baked in: `HOST`, the required OAuth client
+values and the optional Observe credentials come from Compose; `PORT` is not
+passed because the application no longer reads it.
 
 ### Website
 
@@ -59,11 +63,11 @@ the frozen-lockfile install), the site sources and
 relative path), then runs `pnpm install --frozen-lockfile --ignore-scripts`. The
 site declares no workspace dependency and its only API route is dependency-free,
 so no package build, Prisma generation or connection string is needed. Finally
-`pnpm --filter site --prod deploy /out` creates the production tree. Because
-deploy recreates `node_modules`, Turbopack's hashed external packages under
-`.next/node_modules` are copied back into `/out` with their relative links
-adjusted for the shallower path. The runtime stage starts
-`node_modules/.bin/next start`.
+`pnpm --filter site --prod deploy /out` creates the production tree. When
+Turbopack emits hashed external packages under `.next/node_modules`, the
+Dockerfile copies them into `/out` and adjusts their relative links for the
+shallower path; the current fully prerendered build emits no such directory, so
+that step is skipped. The runtime stage starts `node_modules/.bin/next start`.
 
 ### Reverse proxy
 
@@ -79,7 +83,7 @@ context for this image is `./nginx`, not the repository root.
 | Service | Image / build | Environment | Healthcheck |
 | --- | --- | --- | --- |
 | `db` | `postgres:18-alpine` | `POSTGRES_USER` (default `root`), `POSTGRES_PASSWORD` (required), `POSTGRES_DB` (default `veyra-main`) | `pg_isready` every 5s |
-| `server` | `apps/server/Dockerfile`, root context, `target: runtime`, container `veyra-server` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `PORT=3001` (fixed for the nginx upstream), `DATABASE_CONNECTION_STRING` (required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID` | `wget -qO- http://127.0.0.1:3001/` every 10s, 45s `start_period` |
+| `server` | `apps/server/Dockerfile`, root context, `target: runtime`, container `veyra-server` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `DATABASE_CONNECTION_STRING`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (all required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID`; no `PORT` is passed, the app listens on `3000` | `wget -qO- http://127.0.0.1:3001/` every 10s, 45s `start_period` (targets nginx's upstream port, not the app's listen port) |
 | `site` | `apps/site/Dockerfile`, root context | `NODE_ENV` (default `production`), `HOSTNAME=0.0.0.0` | `wget -qO- http://127.0.0.1:3000/api/health` every 10s |
 | `migrate` | `packages/database/Dockerfile.migrate`, root context, one-shot | `DATABASE_CONNECTION_STRING` (required) | None |
 | `nginx` | `nginx/Dockerfile`, `./nginx` context | None | None |
@@ -155,10 +159,14 @@ Six defects that previously prevented the stack from running were fixed:
    copied `shared`, `database` and `discord-bot` packages, so the `dist/` files
    targeted by `exports` exist and the generated Prisma client is available to the
    packed workspace copy. The site builds only itself.
-6. **Deployed runtime artifacts.** After `pnpm deploy`, the site restores
-    Turbopack's hashed external packages so the health route is served correctly.
+6. **Deployed runtime artifacts.** After `pnpm deploy`, the site conditionally
+   restores Turbopack's hashed external packages when the build emits them; the
+   copy is guarded because the current build emits no `.next/node_modules`.
 
-Remaining limitations: the local certificate is self-signed, so browsers require an
+Remaining limitations: the API listens on `3000` while nginx and the Compose
+healthcheck target `3001`, and `apps/server/Dockerfile` still filters on the old
+package name `api`; both must be reconciled before the stack can run. The local
+certificate is self-signed, so browsers require an
 explicit trust exception until a CA-issued pair is installed. `server_name` is `_`
 (catch-all), since the project does not define a public domain. The Better Auth
 fields in the Prisma schema still have no SQL migration. `nginx -t` resolves
