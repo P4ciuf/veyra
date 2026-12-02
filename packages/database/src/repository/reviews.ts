@@ -21,6 +21,7 @@ async function createReview(data: CreateReview): Promise<FullReview> {
  * @param query - Prisma review filter
  * @param getOrThrow - Use `findFirstOrThrow` instead of returning `null`
  * @returns The review with its user, or `null` when none matches
+ * @throws When `getOrThrow` is true and Prisma finds no matching review
  */
 async function findReview(query: Prisma.ReviewsWhereInput, getOrThrow: true): Promise<FullReview>;
 async function findReview(

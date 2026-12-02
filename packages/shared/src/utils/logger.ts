@@ -27,8 +27,10 @@ const timestamp = winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" });
  * Console formatter: colours the whole line by severity and appends any extra
  * metadata (everything except `level`, `message` and `timestamp`) as JSON.
  *
- * @param info - Winston log record, destructured in the signature into level, message, timestamp and remaining meta.
- * @returns A formatted console line; winston appends the line terminator.
+ * The printf callback destructures the record into `level`, `message`,
+ * `timestamp` and remaining metadata, which is serialized as JSON.
+ *
+ * @returns A colourised line with a bracketed timestamp and uppercase level; winston appends the terminator.
  */
 const colouredConsole = winston.format.printf(({ level, message, timestamp, ...meta }) => {
   const colour = COLOURS[level as keyof typeof COLOURS] ?? "";
@@ -40,8 +42,10 @@ const colouredConsole = winston.format.printf(({ level, message, timestamp, ...m
  * File formatter: same layout as {@link colouredConsole} without the ANSI
  * colour escapes, so log files stay greppable.
  *
- * @param info - Winston log record, destructured in the signature into level, message, timestamp and remaining meta.
- * @returns A formatted plain-text line; winston appends the line terminator.
+ * The printf callback uses the same destructuring as {@link colouredConsole}
+ * but omits the ANSI colour codes.
+ *
+ * @returns A plain-text line with a bracketed timestamp and uppercase level; winston appends the terminator.
  */
 const plainFile = winston.format.printf(({ level, message, timestamp, ...meta }) => {
   const metaStr = Object.keys(meta).length ? ` ${JSON.stringify(meta)}` : "";

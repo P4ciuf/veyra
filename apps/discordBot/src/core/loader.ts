@@ -127,7 +127,8 @@ export class Loaders {
    * The result stays untyped because each loader validates the shape it expects.
    *
    * @param filePath - Path to the module file to import
-   * @returns The module export, or its `default` export when present
+   * @returns The unwrapped export: `default` (including a nested `default` from
+   * ESM/CJS interop), one of the named handler exports, or the whole module
    * @throws Rethrows the import error after logging it
    */
   // Modules are user-provided and only become typed after each loader validates their shape.
@@ -152,6 +153,8 @@ export class Loaders {
       const imported = await import(urlWithCache);
 
       if (imported.default !== undefined) {
+        // Interop wrappers can nest the real export as `default.default`; peel
+        // that layer off before handing the value to the shape validators.
         if (typeof imported.default === "object" && imported.default.default !== undefined) {
           return imported.default.default;
         }
@@ -294,7 +297,7 @@ export class Loaders {
   /**
    * Loads one modal module and registers it under its `customId`.
    * Unlike menus, a function `customId` is keyed by its full source text
-   * (`toString()`), which makes the registry key deterministic per module.
+   * (`toString()`), so two predicates with identical source share one key.
    *
    * @param p - Absolute path of the module file to load.
    * @returns 1 when the modal was registered, 0 when it was skipped or failed.

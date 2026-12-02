@@ -36,8 +36,10 @@ type UserCreate = { password: string } & Pick<
 >;
 
 /**
- * Editable user fields plus `actualPassword`/`newPassword`; `updateUser`
- * accepts a partial patch and requires both password fields together.
+ * Editable user fields plus `actualPassword`/`newPassword`. All fields are
+ * required in the type; `updateUser` narrows the parameter to
+ * `Partial<UserUpdate>` and then checks that both password fields are present
+ * together.
  */
 type UserUpdate = { actualPassword: string; newPassword: string } & Pick<
   User,

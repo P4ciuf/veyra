@@ -1,11 +1,12 @@
 /**
  * Bot entrypoint.
  *
- * Boot sequence: validate credentials from `ENV`, auto-load interaction modules
- * with {@link Loaders}, publish their slash commands through {@link registerCommands},
- * then log in to Discord. The auto-loaded `interactionCreate` event routes incoming
- * interactions to those handlers. SIGINT/SIGTERM handlers intercept the default
- * termination and disconnect cleanly via {@link shutdown}.
+ * Boot sequence: check that `ENV.clientId` and `ENV.token` are present (exit with
+ * status 1 if either is missing), auto-load interaction modules with {@link Loaders},
+ * publish their slash commands through {@link registerCommands}, then log in to
+ * Discord. The auto-loaded `interactionCreate` event routes incoming interactions
+ * to those handlers. SIGINT/SIGTERM handlers intercept the default termination
+ * and disconnect cleanly via {@link shutdown}.
  */
 import { Loaders } from "./core/loader";
 import { registerCommands } from "./core/registerCommands";

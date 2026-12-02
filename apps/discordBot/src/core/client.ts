@@ -8,11 +8,11 @@ import { Client, Collection, GatewayIntentBits } from "discord.js";
 interface ExtendedClient extends Client {
   /** Slash command handlers, keyed by the command's `data.name`. */
   commands: Collection<string, Command>;
-  /** Button handlers, keyed by `customId`. */
+  /** Button handlers keyed by the raw `customId`, which may also be a predicate function. */
   buttons: Collection<string, Button>;
-  /** Modal submit handlers, keyed by `customId`. */
+  /** Modal handlers keyed by `customId`; function IDs use their `toString()` form. */
   modals: Collection<string, Modal>;
-  /** Select menu handlers, keyed by `customId`. */
+  /** Select menu handlers keyed by `customId.name`, or `"dynamic"` for anonymous predicates. */
   menus: Collection<string, Menu>;
 }
 

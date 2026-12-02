@@ -64,6 +64,7 @@ async function findUnsafeUser(
  * @param query - Prisma user filter
  * @param options - Optional select and `getOrThrow` flag
  * @returns The safe user projection, or `null` when none matches
+ * @throws {Error} "User not found" when `getOrThrow` is true and no user matches
  */
 async function findUser<S extends UserSelectOrUndefined = undefined>(
   query: Prisma.UserWhereInput,
