@@ -14,8 +14,8 @@ dynamic loader.
 | `pnpm run test:watch` | Runs Vitest in watch mode |
 | `pnpm run test:coverage` | Runs the suite once with the V8 coverage provider |
 
-The suite contains 62 test files and 337 tests. `pnpm run test` reports all 62
-files and 337 tests passing, and `pnpm run typecheck` passes as well. The server
+The suite contains 62 test files and 338 tests. `pnpm run test` reports all 62
+files and 338 tests passing, and `pnpm run typecheck` passes as well. The server
 and Compose suites now pin the `PORT`-free contract: `validateEnvironment`
 ignores `PORT`, `main.ts` binds the literal port `3000`, and Compose passes no
 `PORT` override. See the coverage caveats below before interpreting per-file
@@ -86,7 +86,7 @@ numbers.
 | `tests/apps/site/content/site.test.ts` | Repository URLs, `NEXT_PUBLIC_SITE_URL` override and navigation/footer consistency (4 tests) |
 | `tests/apps/site/content/docs-nav.test.ts` | Registry metadata, links to existing pages and allowed status markers (3 tests) |
 | `tests/apps/site/content/reviews.test.ts` | Placeholder flag, unique ids and absence of real authors or ratings (2 tests) |
-| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication without a `PORT` override and its credentials contract, and the `typecheck`/Dockerfile source paths (13 tests) |
+| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication without a `PORT` override, its credentials contract and healthcheck port, and the `typecheck`/Dockerfile source paths (14 tests) |
 
 The account/registration API suites and the form/component suites that called them
 were deleted with those endpoints; the hash-helper suite moved from `tests/apps/site/`

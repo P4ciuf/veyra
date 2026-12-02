@@ -16,8 +16,8 @@ async function bootstrap(): Promise<void> {
     instrument: ObserveInstrument,
   });
   const config = app.get(ConfigService<ApiConfig, true>);
-  // Fixed port: nginx and the Compose healthcheck currently target 3001, so
-  // this literal is not interchangeable with either of those external values.
+  // Fixed port: nginx and the Compose healthcheck target the same 3000, so
+  // changing this literal requires updating both deployment probes.
   await app.listen(3000, config.get("HOST", { infer: true }));
 }
 

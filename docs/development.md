@@ -106,15 +106,14 @@ A multi-service stack is defined in the root `docker-compose.yaml`:
 - `server` — the NestJS service (npm package `server`) built from
   `apps/server/Dockerfile` with `target: runtime`; the application listens on
   port `3000`, is not published on the host and is reachable publicly only through
-  nginx at `/api/`. nginx and its healthcheck probe `http://127.0.0.1:3001/`, so
-  that port mismatch currently prevents a healthy stack.
+  nginx at `/api/`. nginx and its healthcheck use the same port `3000`.
 - `site` — the Next.js website built from `apps/site/Dockerfile`; the build context is
   the repository root, and the image runs `next start` from a `pnpm deploy --prod`
   output directory.
 - `nginx` — HTTPS reverse proxy built from `nginx/Dockerfile` (the config lives in
   `nginx/nginx.conf`). Port 80 only redirects to HTTPS; the port 443 server uses the
   mounted `ssl/` pair and proxies `/` to `veyra_site` (`site:3000`) and `/api/` to
-  `veyra_server` (`server:3001`) on the `veyra-net` compose network. The `/api/`
+  `veyra_server` (`server:3000`) on the `veyra-net` compose network. The `/api/`
   location strips its prefix via `proxy_pass http://veyra_server/;`, while an exact
   `/api/health` location keeps the site's probe on the frontend upstream. Proxy
   headers and `$connection_upgrade` (from the active `map`) are inherited by every
@@ -193,7 +192,7 @@ convention. Keep comments and docs in sync with the code in the same change.
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 337 tests) and
+`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 338 tests) and
 `pnpm -r build` all pass (see [Testing](./testing.md)). `eslint.config.mjs` excludes
 the generated Prisma client and the local `.opencode/` tool artifacts. The catalog-bot input types were aligned
 with `BotVersion.repositoryUrl` after the destructive migration `20261128120000`.

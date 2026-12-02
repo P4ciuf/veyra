@@ -220,7 +220,7 @@ Foundations are complete; package storage and hosting remain open decisions (see
 | Official bot    | TypeScript, discord.js v14, Node.js 24 — skeleton in `apps/discordBot`           |
 | Shared code     | TypeScript workspace package (`packages/shared`), winston logging facade          |
 | Package manager | pnpm 12.23.0                                                                     |
-| Backend / API   | NestJS service in `apps/server` (package `server`, `GET /`, listens on port `3000` in code, proxied at `/api/` by nginx on `server:3001`); the site keeps only `GET /api/health` |
+| Backend / API   | NestJS service in `apps/server` (package `server`, `GET /`, listens on port `3000` in code, proxied at `/api/` by nginx on `server:3000`); the site keeps only `GET /api/health` |
 | Database        | PostgreSQL via Prisma 7 (`packages/database`, used by its repository layer/tests) |
 | Package storage | _TBD_                                                                            |
 | Hosting         | _TBD_                                                                            |
@@ -284,7 +284,7 @@ pnpm --filter discord-bot dev   # run the bot in watch mode
 
 Quality commands: `pnpm run lint`, `pnpm run typecheck` (bot, server,
 `packages/shared`, `packages/database`, tests and site), `pnpm run test`, plus
-`pnpm -r build` in CI. All four currently pass (62 test files / 337 tests). The
+`pnpm -r build` in CI. All four currently pass (62 test files / 338 tests). The
 API directory and its npm package are both named `server`; see
 [docs/testing.md](./docs/testing.md) for the test inventory.
 See [docs/development.md](./docs/development.md) for the complete workflow

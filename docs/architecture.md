@@ -165,8 +165,8 @@ root as context and their own Dockerfiles; all images compile in a
 also carries the brand token stylesheet imported by `globals.css`; the bot and
 API images build `shared` and `database` first. The API runtime runs as the
 unprivileged `node` user, listens on port `3000` in code and has no host port
-publication: nginx is its only public entry point and currently proxies `/api/`
-to `server:3001`.
+publication: nginx is its only public entry point and proxies `/api/` to
+`server:3000`.
 The site no longer needs a generated Prisma client, so it builds only itself and
 restores Turbopack's hashed externals after `pnpm deploy` only when the build
 emits them.

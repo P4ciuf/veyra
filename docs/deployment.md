@@ -83,7 +83,7 @@ context for this image is `./nginx`, not the repository root.
 | Service | Image / build | Environment | Healthcheck |
 | --- | --- | --- | --- |
 | `db` | `postgres:18-alpine` | `POSTGRES_USER` (default `root`), `POSTGRES_PASSWORD` (required), `POSTGRES_DB` (default `veyra-main`) | `pg_isready` every 5s |
-| `server` | `apps/server/Dockerfile`, root context, `target: runtime`, container `veyra-server` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `DATABASE_CONNECTION_STRING`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (all required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID`; no `PORT` is passed, the app listens on `3000` | `wget -qO- http://127.0.0.1:3001/` every 10s, 45s `start_period` (targets nginx's upstream port, not the app's listen port) |
+| `server` | `apps/server/Dockerfile`, root context, `target: runtime`, container `veyra-server` | `NODE_ENV` (default `production`), `HOST=0.0.0.0`, `DATABASE_CONNECTION_STRING`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (all required), optional `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`, `OBSERVE_SERVICE_ID`; no `PORT` is passed, the app listens on `3000` | `wget -qO- http://127.0.0.1:3000/` every 10s, 45s `start_period` (targets the app's fixed listen port) |
 | `site` | `apps/site/Dockerfile`, root context | `NODE_ENV` (default `production`), `HOSTNAME=0.0.0.0` | `wget -qO- http://127.0.0.1:3000/api/health` every 10s |
 | `migrate` | `packages/database/Dockerfile.migrate`, root context, one-shot | `DATABASE_CONNECTION_STRING` (required) | None |
 | `nginx` | `nginx/Dockerfile`, `./nginx` context | None | None |
@@ -114,7 +114,7 @@ placeholder examples.
 ## Reverse proxy configuration
 
 `nginx/nginx.conf` defines two `upstream` groups: `veyra_site` (`site:3000`) and
-`veyra_server` (`server:3001`). Port 80 is a default server that only returns
+`veyra_server` (`server:3000`). Port 80 is a default server that only returns
 `301 https://$host$request_uri`, so no application route is served over plain HTTP.
 The port 443 block terminates TLS and has three locations:
 
@@ -163,9 +163,8 @@ Six defects that previously prevented the stack from running were fixed:
    restores Turbopack's hashed external packages when the build emits them; the
    copy is guarded because the current build emits no `.next/node_modules`.
 
-Remaining limitations: the API listens on `3000` while nginx and the Compose
-healthcheck target `3001`, and `apps/server/Dockerfile` still filters on the old
-package name `api`; both must be reconciled before the stack can run. The local
+Remaining limitations: `apps/server/Dockerfile` still filters on the old package
+name `api`, so that image build fails until the filter matches `server`. The local
 certificate is self-signed, so browsers require an
 explicit trust exception until a CA-issued pair is installed. `server_name` is `_`
 (catch-all), since the project does not define a public domain. The Better Auth

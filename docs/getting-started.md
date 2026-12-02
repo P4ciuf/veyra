@@ -81,8 +81,7 @@ missing paths produce a warning; see [Modules and API reference](./modules.md).
 
 The API serves `GET /` on port `3000` (fixed in `main.ts`) and is proxied publicly
 through nginx at `/api/`; see [Internal API notes](./api_documentation.md). nginx
-and the Compose healthcheck still target `3001`, so the stack needs that mismatch
-resolved before the Compose deployment is healthy.
+and the Compose healthcheck also target `3000`, so both probes reach the server.
 
 The website serves public home, features, support, legal and docs pages at their
 respective routes, plus a JSON health response at `/api/health`, which is its only
@@ -99,7 +98,7 @@ pnpm run test
 
 `typecheck` covers the bot, `apps/server`, `packages/shared`, `packages/database`,
 the root-level `tests/` directory and `apps/site`; lint covers the whole repository.
-`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 337 tests) and
+`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 338 tests) and
 `pnpm -r build` all pass; see [Testing](./testing.md).
 The catalog-bot input types use `BotVersion.repositoryUrl` as
 required by migration `20261128120000`. ESLint ignores the generated Prisma client

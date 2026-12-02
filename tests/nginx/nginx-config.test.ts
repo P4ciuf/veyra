@@ -49,7 +49,7 @@ describe("nginx HTTPS reverse proxy", () => {
   });
 
   it("defines a server upstream on the fixed container port", () => {
-    expect(nginxConf).toMatch(/upstream\s+veyra_server\s*\{[^}]*server\s+server:3001;/);
+    expect(nginxConf).toMatch(/upstream\s+veyra_server\s*\{[^}]*server\s+server:3000;/);
     expect(nginxConf).toMatch(/upstream\s+veyra_site\s*\{[^}]*server\s+site:3000;/);
   });
 
@@ -120,6 +120,11 @@ describe("compose server publication", () => {
 
   it("waits for the server healthcheck before starting nginx", () => {
     expect(nginxService).toMatch(/depends_on:[\s\S]*server:\s*\n\s*condition: service_healthy/);
+  });
+
+  it("probes the server healthcheck on its fixed listen port", () => {
+    expect(serverService).toContain("http://127.0.0.1:3000/");
+    expect(serverService).not.toContain("3001");
   });
 });
 

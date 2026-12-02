@@ -20,6 +20,7 @@
   },
   "include": [
     "next-env.d.ts",
+    "src/types/static-images.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",

@@ -33,7 +33,7 @@ bots, not for this repository's official bot.
 | `DATABASE_CONNECTION_STRING` | `packages/database/src/env.ts` and `packages/database/prisma.config.ts`; Compose passes it to `server` and `migrate` | Yes, for Compose and database work | PostgreSQL connection string for the Prisma driver adapter and the Prisma CLI. The API validates it when present but does not query the database yet; the site does not receive it. |
 | `HOST` | API `validateEnvironment` via `ConfigService` | No | Interface the API binds to, default `0.0.0.0`; Compose sets it explicitly for container access. |
 | `BACKEND_HOST` | None | No | Present in `.env.example` but not read by any application; the API reads `HOST` instead. |
-| `PORT` | None | No | No longer read by the API: `main.ts` passes the literal `3000` to `app.listen()`. nginx and the Compose healthcheck still target `3001`, so the two values currently disagree. |
+| `PORT` | None | No | No longer read by the API: `main.ts` passes the literal `3000` to `app.listen()`; nginx and the Compose healthcheck also target `3000`. |
 | `OBSERVE_APP_KEY` / `OBSERVE_APP_SECRET` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Observe ingestion credentials. Without them the agent reports that it is unconnected and sends no telemetry. |
 | `OBSERVE_SERVICE_ID` | API `ObserveModule.forRootAsync` via `ConfigService` | No | Service name reported to Observe, default `api`. |
 | `POSTGRES_USER` | `docker-compose.yaml` (`db` service and healthcheck) | No | Defaults to `root`. |
@@ -101,9 +101,9 @@ merged config. `PORT` is ignored even when supplied: it is neither validated nor
 returned.
 
 `main.ts` passes the literal `3000` and the configured `HOST` to `app.listen()`.
-The host defaults to `0.0.0.0`. Since nginx (`server:3001`) and the Compose
-healthcheck (`127.0.0.1:3001`) still target 3001, the running stack does not match
-the application's listen port until one side is changed.
+The host defaults to `0.0.0.0`. nginx (`server:3000`) and the Compose healthcheck
+(`127.0.0.1:3000`) use the same port, so the reverse proxy and the container probe
+reach the application.
 `app.module.ts` configures Observe with `forRootAsync` and `ConfigService` instead
 of reading `process.env` while the module is defined.
 
@@ -201,8 +201,8 @@ typescript-eslint supports its API.
 attaches all services to the `veyra-net` network. It publishes only ports `80` and
 `443` of `nginx` on the host: port 80 redirects to HTTPS, and port 443 serves both
 `/` (site) and `/api/` (API). The `server` service is not published directly;
-nginx and its healthcheck target `3001`, while the application currently listens
-on `3000`. `nginx/Dockerfile` copies
+nginx, its healthcheck and the application all use port `3000`.
+`nginx/Dockerfile` copies
 `nginx/nginx.conf` into the image. The application Dockerfiles are documented in
 [Deployment and operations](./deployment.md).
 
