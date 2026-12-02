@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+### Patch Changes
+
+- [`265b55e`](https://github.com/P4ciuf/veyra/commit/265b55e82eddca5f20f4f9cf096c59ca4671e59b) Thanks [@P4ciuf](https://github.com/P4ciuf)! - Align the nginx upstream and the Compose server healthcheck with the application's fixed listen port 3000, so the private API behind `/api/` and its container health probe reach the NestJS server.
+
+- [`c71e3e3`](https://github.com/P4ciuf/veyra/commit/c71e3e3dd652b4a639088f8f11972aaf7efe7721) Thanks [@P4ciuf](https://github.com/P4ciuf)! - Replace the obsolete `--filter api` selectors in `apps/server/Dockerfile` with `--filter server`, so the NestJS image installs, builds and deploys after the package rename from `api` to `server`.
+
 ## 2.0.0
 
 ### Major Changes
