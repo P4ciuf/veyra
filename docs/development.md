@@ -193,11 +193,9 @@ convention. Keep comments and docs in sync with the code in the same change.
 | `pnpm run test:watch` | Runs Vitest in watch mode. |
 | `pnpm run test:coverage` | Runs Vitest once with V8 coverage. |
 
-`pnpm run lint` and `pnpm -r build` pass. `pnpm run typecheck` currently fails on
-three `PORT` accesses in `tests/apps/server/environment.test.ts`, and the 62-file,
-342-test Vitest suite has 11 failures in three files (see
-[Testing](./testing.md)). `eslint.config.mjs` excludes the generated Prisma client and
-the local `.opencode/` tool artifacts. The catalog-bot input types were aligned
+`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 337 tests) and
+`pnpm -r build` all pass (see [Testing](./testing.md)). `eslint.config.mjs` excludes
+the generated Prisma client and the local `.opencode/` tool artifacts. The catalog-bot input types were aligned
 with `BotVersion.repositoryUrl` after the destructive migration `20261128120000`.
 The
 `prefers-reduced-motion` block in `docs/brand-identity/tokens/tokens.css` uses

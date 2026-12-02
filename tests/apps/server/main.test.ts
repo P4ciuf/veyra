@@ -5,10 +5,10 @@
  * so each test re-imports it after `vi.resetModules()` and arranges mocked Nest
  * collaborators first. No HTTP server is ever opened: `NestFactory.create` and
  * the application's `listen` are spies, and the configuration is a stub. The
- * assertions cover wiring (module + instrument), the host/port bind and the two
- * failure paths that must surface instead of silently starting a partial app.
- * The bind assertion still stubs a configured `PORT`, while the entrypoint now
- * passes the literal `3000`, so that case currently fails.
+ * assertions cover wiring (module + instrument), the bind to the configured host
+ * and the literal port `3000`, and the two failure paths that must surface
+ * instead of silently starting a partial app. No `PORT` value is stubbed because
+ * `validateEnvironment` no longer reads it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   appGet: vi.fn(),
   /** `app.listen`, capturing the host and port bind. */
   listen: vi.fn(),
-  /** `config.get`, returning PORT/HOST values. */
+  /** `config.get`, returning the HOST value. */
   configGet: vi.fn(),
   /** Token passed to `app.get`. */
   configService: class ConfigServiceStub {},
@@ -47,7 +47,7 @@ describe("server bootstrap", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    const values: Record<string, number | string> = { PORT: 3001, HOST: "127.0.0.1" };
+    const values: Record<string, number | string> = { HOST: "127.0.0.1" };
     mocks.configGet.mockImplementation((key: string) => values[key]);
     mocks.appGet.mockReturnValue({ get: mocks.configGet });
     mocks.listen.mockResolvedValue(undefined);
@@ -58,18 +58,15 @@ describe("server bootstrap", () => {
     vi.resetModules();
   });
 
-  it("creates the app with the Observe instrument and listens on the configured host and port", async () => {
+  it("creates the app with the Observe instrument and listens on the configured host and fixed port", async () => {
     await importMain();
 
     expect(mocks.create).toHaveBeenCalledWith(mocks.appModule, {
       instrument: mocks.observeInstrument,
     });
     expect(mocks.appGet).toHaveBeenCalledWith(mocks.configService);
-    expect(mocks.configGet.mock.calls).toEqual([
-      ["PORT", { infer: true }],
-      ["HOST", { infer: true }],
-    ]);
-    expect(mocks.listen).toHaveBeenCalledWith(3001, "127.0.0.1");
+    expect(mocks.configGet.mock.calls).toEqual([["HOST", { infer: true }]]);
+    expect(mocks.listen).toHaveBeenCalledWith(3000, "127.0.0.1");
   });
 
   it("propagates a failure to create the application without listening", async () => {

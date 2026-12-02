@@ -4,10 +4,10 @@
  * The validator is a pure function, so no environment stubs or module mocks are
  * needed: each test passes a raw configuration object and asserts the result.
  * The cases cover the database URL, three OAuth client pairs and the optional
- * Observe keys read through `ConfigService`. The `PORT` cases still encode the
- * former contract (a normalized string with range validation); the validator no
- * longer reads `PORT`, so those assertions currently fail and must be reconciled
- * with the code before the suite is green again.
+ * Observe keys read through `ConfigService`. The listen port is fixed in
+ * `main.ts`, so `PORT` is deliberately ignored by the validator; one case pins
+ * that behavior and another checks that several invalid variables are reported
+ * together in a single error.
  */
 import { describe, expect, it } from "vitest";
 import { validateEnvironment } from "../../../apps/server/src/config/environment.js";
@@ -117,8 +117,15 @@ describe("validateEnvironment", () => {
   });
 
   it("reports all invalid variables in a single error", () => {
-    expect(() => validateEnvironment({ NODE_ENV: "staging", PORT: "70000" })).toThrow(
-      /NODE_ENV must be one of.*; PORT must be an integer/,
+    expect(() =>
+      validateEnvironment({ NODE_ENV: "staging", HOST: 123, DISCORD_CLIENT_ID: 42 }),
+    ).toThrow(
+      /NODE_ENV must be one of.*; HOST must be a string; DISCORD_CLIENT_ID must be a string/,
     );
+  });
+
+  it("ignores PORT because the listen port is fixed in main.ts", () => {
+    expect(() => validateEnvironment({ PORT: "70000" })).not.toThrow();
+    expect(validateEnvironment({ PORT: "70000" })).not.toHaveProperty("PORT");
   });
 });

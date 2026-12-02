@@ -284,9 +284,9 @@ pnpm --filter discord-bot dev   # run the bot in watch mode
 
 Quality commands: `pnpm run lint`, `pnpm run typecheck` (bot, server,
 `packages/shared`, `packages/database`, tests and site), `pnpm run test`, plus
-`pnpm -r build` in CI. Lint and build pass; typecheck and 11 tests currently fail
-after the server `PORT` removal. The API directory and its npm package are both
-named `server`; see [docs/testing.md](./docs/testing.md) for the failing cases.
+`pnpm -r build` in CI. All four currently pass (62 test files / 337 tests). The
+API directory and its npm package are both named `server`; see
+[docs/testing.md](./docs/testing.md) for the test inventory.
 See [docs/development.md](./docs/development.md) for the complete workflow
 (builds, tests, Git hooks, CI, Docker).
 

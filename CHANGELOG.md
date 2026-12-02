@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 2026-12-02 — Reconciled the server and Compose tests with the `PORT`-free
+  contract: `validateEnvironment` ignores `PORT` and aggregates the remaining
+  invalid-variable errors, `main.ts` binds the literal port `3000` with the
+  configured host, and Compose passes no `PORT` override. Added one regression
+  case for the ignored variable. `lint`, `typecheck`, `pnpm run test` (62 files /
+  337 tests) and `pnpm -r build` now pass; the guides were updated to match.
 - 2026-11-29 — Repaired the build configuration after the API directory rename:
   the root `typecheck` script and the API Dockerfile now use `apps/server`, and
   Compose, the container name and the nginx upstream consistently use `server`

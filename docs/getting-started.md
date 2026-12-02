@@ -99,9 +99,8 @@ pnpm run test
 
 `typecheck` covers the bot, `apps/server`, `packages/shared`, `packages/database`,
 the root-level `tests/` directory and `apps/site`; lint covers the whole repository.
-`pnpm run lint` and `pnpm -r build` pass. `pnpm run typecheck` currently fails on
-three `PORT` accesses in `tests/apps/server/environment.test.ts`, and the 62-file,
-342-test Vitest suite has 11 failures in three files; see [Testing](./testing.md).
+`pnpm run lint`, `pnpm run typecheck`, `pnpm run test` (62 files / 337 tests) and
+`pnpm -r build` all pass; see [Testing](./testing.md).
 The catalog-bot input types use `BotVersion.repositoryUrl` as
 required by migration `20261128120000`. ESLint ignores the generated Prisma client
 and the local `.opencode/` tool artifacts. The `!important` declarations in

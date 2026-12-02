@@ -14,13 +14,12 @@ dynamic loader.
 | `pnpm run test:watch` | Runs Vitest in watch mode |
 | `pnpm run test:coverage` | Runs the suite once with the V8 coverage provider |
 
-The suite contains 62 test files and 342 tests. In the current working tree,
-`pnpm run test` reports 59 files passed / 3 failed and 331 tests passed / 11
-failed: `tests/apps/server/environment.test.ts` (9), `tests/apps/server/main.test.ts`
-(1) and `tests/nginx/nginx-config.test.ts` (1) still assert the removed `PORT`
-contract. `pnpm run typecheck` also fails on three `PORT` property accesses in
-`environment.test.ts`. See the coverage caveats below before interpreting
-per-file numbers.
+The suite contains 62 test files and 337 tests. `pnpm run test` reports all 62
+files and 337 tests passing, and `pnpm run typecheck` passes as well. The server
+and Compose suites now pin the `PORT`-free contract: `validateEnvironment`
+ignores `PORT`, `main.ts` binds the literal port `3000`, and Compose passes no
+`PORT` override. See the coverage caveats below before interpreting per-file
+numbers.
 
 ## Test inventory
 
@@ -51,8 +50,8 @@ per-file numbers.
 | `tests/apps/server/app-service.test.ts` | `AppService.getHello()` returns the liveness greeting; Nest decorators are mocked (1 test) |
 | `tests/apps/server/app-controller.test.ts` | `AppController.getHello()` delegates to the service without transforming the payload (2 tests) |
 | `tests/apps/server/app-module.test.ts` | Root module wires the controller/provider, global config validation and the Observe factory reading `ConfigService` (6 tests) |
-| `tests/apps/server/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host/port and propagates create/listen failures; the configured-port case fails because the code now hardcodes `3000` (3 tests) |
-| `tests/apps/server/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`, OAuth and Observe values, blank credentials and invalid-value errors; nine `PORT` cases still fail because the validator no longer reads it (15 tests) |
+| `tests/apps/server/main.test.ts` | Bootstrap passes the module and instrument, binds the configured host and literal port `3000`, and propagates create/listen failures (3 tests) |
+| `tests/apps/server/environment.test.ts` | Defaults, normalization of `NODE_ENV`/`HOST`, OAuth and Observe values, blank credentials, aggregated invalid-value errors and `PORT` being ignored (10 tests) |
 | `tests/database/distribution-repository.test.ts` | 72-hour expiry, relation connects, `getOrThrow` overloads and deletes (6 tests) |
 | `tests/database/user-repository.test.ts` | Password hashing on create/update, safe reads, password-change rules and email reset (11 tests) |
 | `tests/database/ticket-repository.test.ts` | Ticket/message writes, included reads, parent-ticket filter and error propagation (9 tests) |
@@ -87,7 +86,7 @@ per-file numbers.
 | `tests/apps/site/content/site.test.ts` | Repository URLs, `NEXT_PUBLIC_SITE_URL` override and navigation/footer consistency (4 tests) |
 | `tests/apps/site/content/docs-nav.test.ts` | Registry metadata, links to existing pages and allowed status markers (3 tests) |
 | `tests/apps/site/content/reviews.test.ts` | Placeholder flag, unique ids and absence of real authors or ratings (2 tests) |
-| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication and credentials contract, and the `typecheck`/Dockerfile source paths; one case still expects `PORT: 3001` in Compose (13 tests) |
+| `tests/nginx/nginx-config.test.ts` | HTTPS listener, HTTP-to-HTTPS redirect, `/api/` prefix stripping and headers, the Compose `server` publication without a `PORT` override and its credentials contract, and the `typecheck`/Dockerfile source paths (13 tests) |
 
 The account/registration API suites and the form/component suites that called them
 were deleted with those endpoints; the hash-helper suite moved from `tests/apps/site/`

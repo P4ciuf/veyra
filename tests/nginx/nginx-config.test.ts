@@ -91,8 +91,8 @@ describe("compose server publication", () => {
   /** Text of the `nginx` service, from its declaration to the next service. */
   const nginxService = between(composeFile, "  nginx:\n", "  discord-bot:\n");
 
-  it("keeps the server unpublished on the host and pins its container port", () => {
-    expect(serverService).toContain("PORT: 3001");
+  it("keeps the server unpublished on the host without a PORT override", () => {
+    expect(serverService).not.toMatch(/^\s+PORT:/m);
     expect(serverService).toContain("HOST: 0.0.0.0");
     expect(serverService).toContain("dockerfile: apps/server/Dockerfile");
     expect(serverService).not.toMatch(/^\s+ports:/m);
