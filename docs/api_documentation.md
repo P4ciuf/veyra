@@ -103,6 +103,9 @@ curl -ik "https://localhost/api/health"
 
 ## Internal Changelog
 
+- 2026-12-02 — Updated `apps/server/Dockerfile` to use `--filter server` for the
+  install, build and deploy steps, so the image can be built after the package
+  rename from `api` to `server`. No HTTP route contract changed.
 - 2026-12-02 — Aligned the nginx upstream (`server:3000`) and the Compose
   healthcheck (`127.0.0.1:3000`) with the server's fixed listen port, so the
   private `/api/` route and the container probe reach the NestJS app. No HTTP

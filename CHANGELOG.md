@@ -61,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 2026-12-02 — Replaced the obsolete `--filter api` selectors in
+  `apps/server/Dockerfile` with `--filter server`, so the image installs, builds
+  and deploys the renamed workspace package. The regression test now pins every
+  selector.
 - 2026-12-02 — Aligned the nginx upstream and the Compose `server` healthcheck
   with the fixed listen port `3000`, so `/api/` and the container probe reach the
   NestJS app. Added a tracked static-image type reference for the site so typecheck

@@ -41,13 +41,12 @@ that is the directory from which the filter runs the script.
 stages and pnpm 12.23.0 via Corepack. The `build` stage copies the root manifests,
 the API's `package.json`, `nest-cli.json` and tsconfigs, plus the manifests of the
 two declared workspace packages, before running
-`pnpm install --frozen-lockfile --filter api... --ignore-scripts`. Sources are
-copied afterwards, then `shared`, `database` and `api` are built in that order and
-`pnpm --filter api --prod deploy /out` creates the production tree with the built
-workspace packages injected. Its `COPY` instructions use `apps/server/...`, so the
-image builds from the renamed directory. The npm package is now named `server`,
-so those `--filter api` selectors no longer match a workspace project and the
-image build currently fails until they are updated. The `runtime` stage copies
+`pnpm install --frozen-lockfile --filter server... --ignore-scripts`. Sources are
+copied afterwards, then `shared`, `database` and `server` are built in that order
+and `pnpm --filter server --prod deploy /out` creates the production tree with the
+built workspace packages injected. Its `COPY` instructions use `apps/server/...`,
+so the image builds from the renamed directory. All pnpm selectors now use the
+current package name `server`. The `runtime` stage copies
 `/out` into `/app`, sets `NODE_ENV=production`, switches to the non-root `node`
 user, exposes port `3000` (the literal listen port in `main.ts`) and runs
 `node dist/main.js`. No `.env` file is baked in: `HOST`, the required OAuth client

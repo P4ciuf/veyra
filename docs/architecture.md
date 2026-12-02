@@ -173,9 +173,9 @@ emits them.
 
 The Compose service, its container, the nginx upstream and the npm package are
 all named `server`; the root `typecheck` script and both application Dockerfiles
-use the `apps/server` directory. Lint, typecheck, tests and `pnpm -r build` pass
-(see [Testing](./testing.md)). The server Dockerfile still filters on `api`, so
-that image build is also broken until the filter matches the renamed package.
+use the `apps/server` directory. The server Dockerfile installs, builds and
+deploys with `--filter server`, matching the renamed package. Lint, typecheck,
+tests and `pnpm -r build` pass (see [Testing](./testing.md)).
 
 Earlier blockers were fixed: both application Dockerfiles now copy the workspace
 sources, nginx defines `$connection_upgrade` in an active `map`, and the bot has no

@@ -149,11 +149,15 @@ describe("build configuration paths", () => {
     expect(typecheck).not.toContain("apps/api");
   });
 
-  it("builds the server image from apps/server sources", () => {
+  it("builds and deploys the server image with the server package selector", () => {
     const dockerfile = readRootFile("apps/server/Dockerfile");
 
     expect(dockerfile).toContain("COPY apps/server/src ./apps/server/src");
     expect(dockerfile).not.toContain("apps/api");
+    expect(dockerfile).toContain("--filter server... --ignore-scripts");
+    expect(dockerfile).toContain("--filter server run build");
+    expect(dockerfile).toContain("--filter server --prod deploy /out");
+    expect(dockerfile).not.toMatch(/--filter\s+api\b/);
   });
 
   it("copies the database workspace into the bot image", () => {
