@@ -162,10 +162,8 @@ Six defects that previously prevented the stack from running were fixed:
    restores Turbopack's hashed external packages when the build emits them; the
    copy is guarded because the current build emits no `.next/node_modules`.
 
-Remaining limitations: `apps/server/Dockerfile` still filters on the old package
-name `api`, so that image build fails until the filter matches `server`. The local
-certificate is self-signed, so browsers require an
-explicit trust exception until a CA-issued pair is installed. `server_name` is `_`
+Remaining limitations: the local certificate is self-signed, so browsers require
+an explicit trust exception until a CA-issued pair is installed. `server_name` is `_`
 (catch-all), since the project does not define a public domain. The Better Auth
 fields in the Prisma schema still have no SQL migration. `nginx -t` resolves
 upstreams at configuration load time, so it only succeeds while containers
