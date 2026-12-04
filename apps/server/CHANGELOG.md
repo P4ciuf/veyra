@@ -1,5 +1,11 @@
 # api
 
+## 1.0.1
+
+### Patch Changes
+
+- [`c71e3e3`](https://github.com/P4ciuf/veyra/commit/c71e3e3dd652b4a639088f8f11972aaf7efe7721) Thanks [@P4ciuf](https://github.com/P4ciuf)! - Replace the obsolete `--filter api` selectors in `apps/server/Dockerfile` with `--filter server`, so the NestJS image installs, builds and deploys after the package rename from `api` to `server`.
+
 ## 1.0.0
 
 ### Major Changes

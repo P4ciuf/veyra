@@ -1,6 +1,6 @@
 {
   "name": "veyra",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Veyra is a free and open-source platform for discovering, testing, and distributing open-source Discord bots through an official Discord server and website",
   "scripts": {
